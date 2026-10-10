@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Latam Market Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+/* ── Reset & tokens ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg:       #0f1117;
+  --surface:  #171b25;
+  --surface2: #1e2333;
+  --border:   #2a3048;
+  --accent:   #3b7dd8;
+  --accent2:  #2563eb;
+  --text:     #e2e8f0;
+  --muted:    #64748b;
+  --success:  #10b981;
+  --warn:     #f59e0b;
+  --danger:   #ef4444;
+  --purple:   #8b5cf6;
+  --nav-w:    200px;
+}
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
+
+/* ── Left nav ───────────────────────────────────────────────────────────── */
+#nav {
+  width: var(--nav-w); min-width: var(--nav-w); height: 100vh;
+  background: var(--surface); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow-y: auto; flex-shrink: 0;
+}
+#nav-logo {
+  padding: 1.1rem 1rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+#nav-logo .logo-title {
+  font-size: .75rem; font-weight: 700; letter-spacing: .08em;
+  color: var(--accent); text-transform: uppercase;
+}
+#nav-logo .logo-sub {
+  font-size: .65rem; color: var(--muted); margin-top: .15rem;
+}
+.nav-section { padding: .75rem 0 .25rem; }
+.nav-label {
+  font-size: .6rem; font-weight: 700; letter-spacing: .1em;
+  color: var(--muted); text-transform: uppercase;
+  padding: 0 1rem .35rem;
+}
+.nav-item {
+  display: flex; align-items: center; gap: .6rem;
+  padding: .55rem 1rem; cursor: pointer; transition: background .15s;
+  font-size: .8rem; color: var(--muted); user-select: none;
+  border-left: 3px solid transparent;
+}
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: rgba(59,125,216,.12); color: var(--accent); border-left-color: var(--accent); }
+.nav-item .ni-icon { font-size: 1rem; width: 1.2rem; text-align: center; }
+.nav-spacer { flex: 1; }
+#nav-user {
+  padding: .75rem 1rem; border-top: 1px solid var(--border);
+  font-size: .72rem; color: var(--muted);
+}
+#nav-user span { display: block; color: var(--text); font-weight: 600; font-size: .75rem; }
+#btn-logout {
+  margin-top: .4rem; font-size: .68rem; color: var(--muted); background: none;
+  border: 1px solid var(--border); border-radius: 4px; padding: .2rem .5rem;
+  cursor: pointer; transition: color .15s;
+}
+#btn-logout:hover { color: var(--danger); border-color: var(--danger); }
+
+/* ── Main content ───────────────────────────────────────────────────────── */
+#main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Top bar ────────────────────────────────────────────────────────────── */
+#topbar {
+  height: 48px; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 1.25rem; gap: 1rem; flex-shrink: 0;
+}
+#topbar-title { font-size: .9rem; font-weight: 600; }
+.tb-spacer { flex: 1; }
+.tb-kpi { font-size: .72rem; color: var(--muted); }
+.tb-kpi strong { color: var(--text); }
+
+/* ── Content area ───────────────────────────────────────────────────────── */
+#content { flex: 1; overflow: hidden; display: flex; }
+
+/* ── Views ──────────────────────────────────────────────────────────────── */
+.view { display: none; flex: 1; overflow: hidden; }
+.view.active { display: flex; }
+
+/* ── Shared inner layout ─────────────────────────────────────────────────── */
+.view-inner { flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* ── Stat tiles ─────────────────────────────────────────────────────────── */
+.tiles-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .75rem; }
+.tile {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem 1.1rem;
+}
+.tile-label { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.tile-value { font-size: 1.5rem; font-weight: 700; margin: .3rem 0 .1rem; }
+.tile-sub { font-size: .72rem; color: var(--muted); }
+.tile-accent { border-top: 2px solid var(--accent); }
+.tile-success { border-top: 2px solid var(--success); }
+.tile-warn    { border-top: 2px solid var(--warn); }
+.tile-purple  { border-top: 2px solid var(--purple); }
+
+/* ── Cards ───────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+.card-title { font-size: .78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: .85rem; }
+
+/* ── Progress bar ────────────────────────────────────────────────────────── */
+.progress-wrap { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+.progress-bar  { height: 100%; border-radius: 99px; transition: width .4s; }
+
+/* ── Objectives view ─────────────────────────────────────────────────────── */
+#obj-chart-area { height: 200px; position: relative; }
+#obj-chart-area svg { width: 100%; height: 100%; }
+
+.kpi-bonus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .75rem; }
+.kpi-bonus {
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  padding: .85rem 1rem;
+}
+.kpi-bonus-label { font-size: .72rem; color: var(--muted); }
+.kpi-bonus-value { font-size: 1rem; font-weight: 700; margin: .25rem 0; }
+.kpi-bonus-target { font-size: .68rem; color: var(--muted); margin-bottom: .5rem; }
+
+/* ── Period selector ──────────────────────────────────────────────────────── */
+.period-bar { display: flex; align-items: center; gap: .5rem; }
+.period-btn {
+  font-size: .72rem; padding: .3rem .7rem; border-radius: 6px;
+  border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer;
+  transition: all .15s;
+}
+.period-btn.active, .period-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ── Mercado view ──────────────────────────────────────────────────────────── */
+#mkt-chart-area { height: 220px; }
+#mkt-chart-area svg { width: 100%; height: 100%; }
+
+.mkt-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.mkt-table th { font-size: .65rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: .4rem .75rem; text-align: left; border-bottom: 1px solid var(--border); }
+.mkt-table td { padding: .55rem .75rem; border-bottom: 1px solid var(--border); }
+.mkt-table tr:last-child td { border-bottom: none; }
+.mkt-table tr:hover td { background: var(--surface2); }
+.status-badge { font-size: .65rem; font-weight: 600; padding: .15rem .5rem; border-radius: 99px; }
+.badge-active  { background: rgba(16,185,129,.15); color: var(--success); }
+.badge-prospect{ background: rgba(59,125,216,.15); color: var(--accent); }
+.badge-inactive{ background: rgba(100,116,139,.15); color: var(--muted); }
+
+/* ── Clientes view ─────────────────────────────────────────────────────────── */
+.client-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; }
+.client-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem; display: flex; flex-direction: column; gap: .6rem;
+}
+.cc-header { display: flex; align-items: flex-start; justify-content: space-between; }
+.cc-name { font-size: .85rem; font-weight: 600; }
+.cc-country { font-size: .68rem; color: var(--muted); }
+.cc-type-pill { font-size: .6rem; font-weight: 700; padding: .15rem .45rem; border-radius: 99px; background: rgba(59,125,216,.15); color: var(--accent); }
+.cc-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; }
+.cc-kpi { background: var(--surface2); border-radius: 6px; padding: .4rem .6rem; }
+.cc-kpi-label { font-size: .6rem; color: var(--muted); }
+.cc-kpi-val { font-size: .88rem; font-weight: 700; }
+.cc-pipeline { font-size: .72rem; }
+.cc-visits { display: flex; gap: .25rem; margin-top: .1rem; }
+.visit-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); opacity: .5; }
+.visit-dot.done { opacity: 1; }
+
+/* ── Proyectos view ─────────────────────────────────────────────────────────── */
+.phase-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; }
+.proj-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.proj-table th { font-size: .65rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: .4rem .75rem; text-align: left; border-bottom: 1px solid var(--border); }
+.proj-table td { padding: .55rem .75rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.proj-table tr:last-child td { border-bottom: none; }
+.proj-table tr:hover td { background: var(--surface2); }
+.phase-pill { font-size: .65rem; font-weight: 700; padding: .15rem .5rem; border-radius: 99px; }
+.phase-pill.pending   { background: rgba(245,158,11,.15); color: var(--warn); }
+.phase-pill.contacted { background: rgba(59,130,246,.15); color: #3b82f6; }
+.phase-pill.won       { background: rgba(16,185,129,.15); color: var(--success); }
+.phase-pill.mature    { background: rgba(139,92,246,.15); color: var(--purple); }
+
+/* ── Empty state ─────────────────────────────────────────────────────────── */
+.empty-state {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: .75rem; color: var(--muted); padding: 3rem;
+}
+.empty-state .es-icon { font-size: 2.5rem; opacity: .4; }
+.empty-state p { font-size: .82rem; text-align: center; max-width: 280px; }
+.btn-primary {
+  background: var(--accent); color: #fff; border: none; border-radius: 7px;
+  padding: .5rem 1.1rem; font-size: .8rem; font-weight: 600; cursor: pointer;
+  transition: background .15s;
+}
+.btn-primary:hover { background: var(--accent2); }
+
+/* ── MAP VIEW ───────────────────────────────────────────────────────────── */
+#view-map {
+  flex-direction: row;
+}
+
+/* left panel */
+#map-left {
+  width: 220px; min-width: 220px; border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#map-left-inner { overflow-y: auto; flex: 1; padding: .75rem; display: flex; flex-direction: column; gap: .75rem; }
+.panel-section { background: var(--surface2); border-radius: 8px; padding: .6rem .75rem; }
+.panel-section h4 { font-size: .65rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: .4rem; }
+
+/* layer select */
+.layer-select {
+  width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+  border-radius: 6px; padding: .35rem .5rem; font-size: .75rem; cursor: pointer;
+}
+.layer-select:focus { outline: 2px solid var(--accent); }
+
+/* time mode */
+.mode-btns { display: flex; gap: .35rem; }
+.mode-btn {
+  flex: 1; font-size: .68rem; padding: .3rem; border-radius: 5px;
+  border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer;
+  transition: all .15s;
+}
+.mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* timebar */
+#map-timebar {
+  flex-shrink: 0; background: var(--surface2); border-bottom: 1px solid var(--border);
+  padding: .35rem .75rem; display: none;
+}
+#time-slider { width: 100%; accent-color: var(--accent); cursor: pointer; }
+#time-label { font-size: .68rem; color: var(--muted); text-align: center; margin-top: .15rem; }
+
+/* chips */
+.chips-row { display: flex; flex-wrap: wrap; gap: .3rem; }
+.filter-chip {
+  font-size: .65rem; padding: .2rem .45rem; border-radius: 99px;
+  border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  transition: all .15s; white-space: nowrap;
+}
+.filter-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* kpi bar */
+#kpi-bar { flex-shrink: 0; }
+.kpi-row { display: flex; gap: .5rem; flex-direction: column; }
+.kpi-item { display: flex; justify-content: space-between; align-items: center; }
+.kpi-item .k-label { font-size: .65rem; color: var(--muted); }
+.kpi-item .k-val   { font-size: .75rem; font-weight: 700; }
+
+/* legend */
+.leg-row { display: flex; align-items: center; gap: .4rem; margin-bottom: .3rem; }
+.leg-dot  { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.leg-dia  { width: 10px; height: 10px; transform: rotate(45deg); flex-shrink: 0; }
+
+/* map area */
+#map-center { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#map-container { flex: 1; position: relative; overflow: hidden; background: var(--bg); }
+#map-container svg { width: 100%; height: 100%; display: block; }
+.country-path { fill: #1e2a3a; stroke: #2a3a50; stroke-width: .5; transition: fill .2s; cursor: pointer; }
+.country-path:hover, .country-path.selected { fill: #2a3f5a; stroke: var(--accent); stroke-width: 1.5; }
+[id^="island-"] { fill: #1e2a3a; stroke: #2a3a50; stroke-width: .5; cursor: pointer; transition: fill .2s; }
+[id^="island-"]:hover, [id^="island-"].selected { fill: #2a3f5a; stroke: var(--accent); stroke-width: 1.5; }
+
+/* tooltip */
+#tooltip {
+  position: absolute; display: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: .6rem .8rem; font-size: .78rem; pointer-events: none;
+  box-shadow: 0 4px 20px rgba(0,0,0,.5); min-width: 160px; z-index: 100;
+}
+#tooltip h4 { font-size: .82rem; margin-bottom: .4rem; color: var(--text); }
+.t-row { display: flex; justify-content: space-between; gap: .75rem; margin-top: .2rem; }
+.t-key { color: var(--muted); font-size: .72rem; }
+
+/* right detail panel */
+#map-right {
+  width: 240px; min-width: 240px; border-left: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#map-right-header {
+  padding: .75rem; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+#d-country-name { font-size: .9rem; font-weight: 700; }
+#detail-empty { font-size: .75rem; color: var(--muted); margin-top: .35rem; }
+.dtabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.dtab {
+  flex: 1; font-size: .65rem; padding: .45rem .2rem; border: none; background: none;
+  color: var(--muted); cursor: pointer; transition: all .15s; text-align: center;
+  border-bottom: 2px solid transparent;
+}
+.dtab:hover { color: var(--text); }
+.dtab.active { color: var(--accent); border-bottom-color: var(--accent); }
+#detail-scroll { flex: 1; overflow-y: auto; padding: .75rem; }
+.detail-tab { display: none; }
+.detail-tab.active { display: block; }
+.detail-section { margin-bottom: .75rem; }
+.detail-section h4 { font-size: .68rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin-bottom: .4rem; }
+.item-card { background: var(--surface2); border-radius: 6px; padding: .4rem .5rem; margin-bottom: .35rem; }
+.ic-name { font-size: .78rem; font-weight: 600; }
+.ic-meta { font-size: .68rem; color: var(--muted); margin-top: .15rem; }
+.badge { font-size: .6rem; font-weight: 700; padding: .1rem .35rem; border-radius: 99px; display: inline-block; }
+.badge.pending   { background: rgba(245,158,11,.2); color: var(--warn); }
+.badge.contacted { background: rgba(59,130,246,.2); color: #3b82f6; }
+.badge.won       { background: rgba(16,185,129,.2); color: var(--success); }
+.badge.mature    { background: rgba(139,92,246,.2); color: var(--purple); }
+.seg-grid { display: flex; flex-wrap: wrap; gap: .3rem; }
+.seg-tag { font-size: .68rem; padding: .2rem .5rem; border-radius: 99px; border: 1px solid var(--border); }
+.seg-tag.on  { background: rgba(13,148,136,.15); color: #0d9488; border-color: #0d9488; }
+.seg-tag.off { color: var(--muted); }
+.data-row { display: flex; justify-content: space-between; margin-bottom: .3rem; }
+.data-key { font-size: .7rem; color: var(--muted); }
+.data-val { font-size: .7rem; text-align: right; }
+.comp-row { display: flex; align-items: center; gap: .4rem; margin-bottom: .4rem; flex-wrap: wrap; }
+.comp-icon { font-size: .62rem; padding: .15rem .4rem; border-radius: 99px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); }
+.comp-icon.ok { background: rgba(16,185,129,.1); color: var(--success); border-color: var(--success); }
+
+/* ── Login overlay ───────────────────────────────────────────────────────── */
+#login-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.85);
+  display: flex; align-items: center; justify-content: center; z-index: 999;
+}
+.login-box {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 2rem; width: 320px; display: flex; flex-direction: column; gap: .85rem;
+}
+.login-logo { font-size: .72rem; font-weight: 700; letter-spacing: .1em; color: var(--accent); text-transform: uppercase; }
+.login-box h2 { font-size: 1.2rem; }
+.login-box label { font-size: .78rem; color: var(--muted); }
+.login-box input {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+  border-radius: 7px; padding: .55rem .75rem; font-size: .85rem;
+}
+.login-box input:focus { outline: 2px solid var(--accent); }
+.login-err { font-size: .75rem; color: var(--danger); min-height: 1rem; }
+
+/* ── Modal (data entry) ─────────────────────────────────────────────────── */
+#modal-backdrop {
+  position: fixed; inset: 0; background: rgba(0,0,0,.7);
+  display: none; align-items: center; justify-content: center; z-index: 500;
+}
+#modal-backdrop.open { display: flex; }
+.modal-box {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 1.5rem; width: 460px; max-height: 85vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 1rem;
+}
+.modal-title { font-size: 1rem; font-weight: 700; }
+.form-row { display: flex; flex-direction: column; gap: .3rem; }
+.form-row label { font-size: .75rem; color: var(--muted); }
+.form-row input, .form-row select, .form-row textarea {
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+  border-radius: 7px; padding: .5rem .75rem; font-size: .82rem; width: 100%;
+}
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus { outline: 2px solid var(--accent); }
+.form-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.modal-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .25rem; }
+.btn-secondary {
+  background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 7px;
+  padding: .45rem 1rem; font-size: .8rem; cursor: pointer; transition: all .15s;
+}
+.btn-secondary:hover { border-color: var(--text); color: var(--text); }
+
+/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<!-- ── Login overlay ─────────────────────────────────────────────────── -->
+<div id="login-overlay">
+  <div class="login-box">
+    <div class="login-logo">Latam Market Tracker</div>
+    <h2>Iniciar sesión</h2>
+    <div class="form-row">
+      <label>Usuario</label>
+      <input id="l-user" type="text" autocomplete="username" placeholder="usuario">
+    </div>
+    <div class="form-row">
+      <label>Contraseña</label>
+      <input id="l-pass" type="password" autocomplete="current-password" placeholder="••••••••">
+    </div>
+    <button class="btn-primary" onclick="doLogin()">Entrar</button>
+    <div class="login-err" id="l-err"></div>
+  </div>
+</div>
+
+<!-- ── Data-entry modal ──────────────────────────────────────────────── -->
+<div id="modal-backdrop">
+  <div class="modal-box" id="modal-box">
+    <div class="modal-title" id="modal-title">Nuevo registro</div>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+      <button class="btn-primary" id="modal-save" onclick="saveModal()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Left nav ─────────────────────────────────────────────────────── -->
+<nav id="nav">
+  <div id="nav-logo">
+    <div class="logo-title">Latam Market Tracker</div>
+    <div class="logo-sub">BBL Floor · Centroamérica</div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Principal</div>
+    <div class="nav-item active" data-view="view-objetivos" onclick="showView(this)">
+      <span class="ni-icon">🎯</span>Objetivos
+    </div>
+    <div class="nav-item" data-view="view-mercado" onclick="showView(this)">
+      <span class="ni-icon">🌎</span>Mercado
+    </div>
+    <div class="nav-item" data-view="view-map" onclick="showView(this)">
+      <span class="ni-icon">🗺️</span>Mapa
+    </div>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-label">Comercial</div>
+    <div class="nav-item" data-view="view-clientes" onclick="showView(this)">
+      <span class="ni-icon">🏢</span>Clientes
+    </div>
+    <div class="nav-item" data-view="view-proyectos" onclick="showView(this)">
+      <span class="ni-icon">📐</span>Proyectos
+    </div>
+  </div>
+
+  <div class="nav-spacer"></div>
+
+  <div id="nav-user">
+    <span id="nav-username">—</span>
+    Comercial Latam
+    <button id="btn-logout" onclick="doLogout()">Cerrar sesión</button>
+  </div>
+</nav>
+
+<!-- ── Main shell ────────────────────────────────────────────────────── -->
+<div id="main">
+  <div id="topbar">
+    <div id="topbar-title">Objetivos</div>
+    <div class="tb-spacer"></div>
+    <div class="tb-kpi">Clientes: <strong id="tb-clients">—</strong></div>
+    <div class="tb-kpi">Proyectos: <strong id="tb-projects">—</strong></div>
+    <div class="tb-kpi">Pipeline: <strong id="tb-pipeline">—</strong></div>
+  </div>
+
+  <div id="content">
+
+    <!-- ═══════════════════════════════════════════════════════════ OBJETIVOS -->
+    <div id="view-objetivos" class="view active">
+      <div class="view-inner">
+
+        <!-- period selector -->
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h2 style="font-size:1rem;font-weight:700">Seguimiento de objetivos</h2>
+          <div class="period-bar">
+            <button class="period-btn" onclick="setObjYear(2026,this)">2026</button>
+            <button class="period-btn active" onclick="setObjYear(2027,this)">2027</button>
+            <button class="period-btn" onclick="setObjYear(2028,this)">2028</button>
+            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem" onclick="openModal('sales')">+ Registro ventas</button>
+          </div>
+        </div>
+
+        <!-- KPI tiles -->
+        <div class="tiles-row">
+          <div class="tile tile-accent">
+            <div class="tile-label">Ventas acumuladas</div>
+            <div class="tile-value" id="obj-sales">$0</div>
+            <div class="tile-sub" id="obj-sales-sub">de $900K target 2027</div>
+          </div>
+          <div class="tile tile-success">
+            <div class="tile-label">Nuevos clientes</div>
+            <div class="tile-value" id="obj-clients">0</div>
+            <div class="tile-sub">clientes activos</div>
+          </div>
+          <div class="tile tile-warn">
+            <div class="tile-label">Contenedores</div>
+            <div class="tile-value" id="obj-containers">0</div>
+            <div class="tile-sub">vendidos en el año</div>
+          </div>
+          <div class="tile tile-purple">
+            <div class="tile-label">Proyectos won</div>
+            <div class="tile-value" id="obj-won">0</div>
+            <div class="tile-sub">proyectos cerrados</div>
+          </div>
+        </div>
+
+        <!-- Sales curve chart -->
+        <div class="card">
+          <div class="card-title">Curva de ventas — Proyección 2026–2028</div>
+          <div id="obj-chart-area"></div>
+        </div>
+
+        <!-- Bonus KPIs -->
+        <div class="card">
+          <div class="card-title">KPIs de bonus</div>
+          <div class="kpi-bonus-grid">
+            <div class="kpi-bonus">
+              <div class="kpi-bonus-label">Nuevos productos</div>
+              <div class="kpi-bonus-value" id="bk-products">0</div>
+              <div class="kpi-bonus-target">Target: 3 referencias nuevas</div>
+              <div class="progress-wrap"><div class="progress-bar" id="bk-products-bar" style="width:0%;background:var(--accent)"></div></div>
+            </div>
+            <div class="kpi-bonus">
+              <div class="kpi-bonus-label">Clientes nuevos dealers</div>
+              <div class="kpi-bonus-value" id="bk-dealers">0</div>
+              <div class="kpi-bonus-target">Target: 5 dealers</div>
+              <div class="progress-wrap"><div class="progress-bar" id="bk-dealers-bar" style="width:0%;background:var(--success)"></div></div>
+            </div>
+            <div class="kpi-bonus">
+              <div class="kpi-bonus-label">Proyectos cerrados</div>
+              <div class="kpi-bonus-value" id="bk-projects">0</div>
+              <div class="kpi-bonus-target">Target: 10 proyectos</div>
+              <div class="progress-wrap"><div class="progress-bar" id="bk-projects-bar" style="width:0%;background:var(--warn)"></div></div>
+            </div>
+            <div class="kpi-bonus">
+              <div class="kpi-bonus-label">Visitas realizadas</div>
+              <div class="kpi-bonus-value" id="bk-visits">0</div>
+              <div class="kpi-bonus-target">Target: 24 visitas/año</div>
+              <div class="progress-wrap"><div class="progress-bar" id="bk-visits-bar" style="width:0%;background:var(--purple)"></div></div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /view-inner -->
+    </div><!-- /view-objetivos -->
+
+    <!-- ══════════════════════════════════════════════════════════════ MERCADO -->
+    <div id="view-mercado" class="view">
+      <div class="view-inner">
+
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h2 style="font-size:1rem;font-weight:700">Evolución del mercado</h2>
+          <div class="period-bar">
+            <button class="period-btn" onclick="setMktYear(2026,this)">2026</button>
+            <button class="period-btn active" onclick="setMktYear(2027,this)">2027</button>
+            <button class="period-btn" onclick="setMktYear(2028,this)">2028</button>
+            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem" onclick="openModal('country-data')">+ Actualizar país</button>
+          </div>
+        </div>
+
+        <!-- Bar chart pipeline vs closed by country -->
+        <div class="card">
+          <div class="card-title">Pipeline vs Cerrado por país</div>
+          <div id="mkt-chart-area"></div>
+        </div>
+
+        <!-- Country table -->
+        <div class="card">
+          <div class="card-title">Resumen por país</div>
+          <table class="mkt-table" id="mkt-table">
+            <thead>
+              <tr>
+                <th>País</th>
+                <th>Pipeline</th>
+                <th>Cerrado</th>
+                <th>Potencial</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="mkt-tbody">
+              <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">Cargando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div><!-- /view-mercado -->
+
+    <!-- ══════════════════════════════════════════════════════════════ CLIENTES -->
+    <div id="view-clientes" class="view">
+      <div class="view-inner">
+
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h2 style="font-size:1rem;font-weight:700">Clientes y prospección</h2>
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <select id="filter-country-c" class="layer-select" style="width:140px" onchange="loadClientes()">
+              <option value="">Todos los países</option>
+            </select>
+            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem" onclick="openModal('client')">+ Nuevo cliente</button>
+          </div>
+        </div>
+
+        <div id="clientes-grid" class="client-grid">
+          <div class="empty-state" style="grid-column:1/-1">
+            <div class="es-icon">🏢</div>
+            <p>Aún no hay clientes registrados. Agrega el primero para empezar el seguimiento.</p>
+            <button class="btn-primary" onclick="openModal('client')">Agregar cliente</button>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /view-clientes -->
+
+    <!-- ════════════════════════════════════════════════════════════ PROYECTOS -->
+    <div id="view-proyectos" class="view">
+      <div class="view-inner">
+
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <h2 style="font-size:1rem;font-weight:700">Seguimiento de proyectos</h2>
+          <div style="display:flex;gap:.5rem;align-items:center">
+            <select id="filter-country-p" class="layer-select" style="width:140px" onchange="loadProyectos()">
+              <option value="">Todos los países</option>
+            </select>
+            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem" onclick="openModal('project')">+ Nuevo proyecto</button>
+          </div>
+        </div>
+
+        <!-- Phase counters -->
+        <div class="phase-tiles" id="phase-tiles-row">
+          <div class="tile phase-tile" style="border-top:2px solid var(--warn)">
+            <div class="tile-label">Pendiente</div>
+            <div class="tile-value" id="pt-pending">0</div>
+          </div>
+          <div class="tile phase-tile" style="border-top:2px solid #3b82f6">
+            <div class="tile-label">Contactado</div>
+            <div class="tile-value" id="pt-contacted">0</div>
+          </div>
+          <div class="tile phase-tile" style="border-top:2px solid var(--success)">
+            <div class="tile-label">Won</div>
+            <div class="tile-value" id="pt-won">0</div>
+          </div>
+          <div class="tile phase-tile" style="border-top:2px solid var(--purple)">
+            <div class="tile-label">Mature</div>
+            <div class="tile-value" id="pt-mature">0</div>
+          </div>
+        </div>
+
+        <!-- Projects table -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <table class="proj-table" id="proj-table">
+            <thead>
+              <tr>
+                <th>Proyecto</th>
+                <th>Cliente</th>
+                <th>País</th>
+                <th>Fase</th>
+                <th style="text-align:right">Valor USD</th>
+                <th>Cierre est.</th>
+              </tr>
+            </thead>
+            <tbody id="proj-tbody">
+              <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem">Sin proyectos registrados</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+    </div><!-- /view-proyectos -->
+
+    <!-- ════════════════════════════════════════════════════════════════ MAPA -->
+    <div id="view-map" class="view">
+
+      <!-- Left panel -->
+      <div id="map-left">
+        <div id="map-timebar">
+          <input type="range" id="time-slider" min="0" max="0" value="0" oninput="onSlide(this.value)">
+          <div id="time-label">—</div>
+        </div>
+        <div id="map-left-inner">
+          <div class="panel-section">
+            <h4>Capa activa</h4>
+            <select class="layer-select" id="active-layer" onchange="onLayerChange()">
+              <option value="projects">Proyectos</option>
+              <option value="clients">Clientes</option>
+              <option value="segments">Segmentos</option>
+              <option value="potential">Potencial</option>
+            </select>
+          </div>
+          <div class="panel-section">
+            <h4>Modo tiempo</h4>
+            <div class="mode-btns">
+              <button class="mode-btn active" id="mode-snap" onclick="setTimeMode('snapshot')">Snapshot</button>
+              <button class="mode-btn" id="mode-evo" onclick="setTimeMode('evolution')">Evolución</button>
+            </div>
+          </div>
+          <div class="panel-section" id="phase-filter-panel">
+            <h4>Filtro fase</h4>
+            <div class="chips-row" id="phase-chips">
+              <span class="filter-chip active" data-phase="all">Todos</span>
+              <span class="filter-chip" data-phase="pending">Pendiente</span>
+              <span class="filter-chip" data-phase="contacted">Contactado</span>
+              <span class="filter-chip" data-phase="won">Won</span>
+              <span class="filter-chip" data-phase="mature">Mature</span>
+            </div>
+          </div>
+          <div class="panel-section" id="ctype-filter-panel" style="display:none">
+            <h4>Tipo cliente</h4>
+            <div class="chips-row" id="client-type-chips">
+              <span class="filter-chip active" data-ctype="all">Todos</span>
+              <span class="filter-chip" data-ctype="dealer">Dealer</span>
+              <span class="filter-chip" data-ctype="specialized_chain">Cadena</span>
+              <span class="filter-chip" data-ctype="project_manager">P.Mgr</span>
+              <span class="filter-chip" data-ctype="developer">Developer</span>
+              <span class="filter-chip" data-ctype="importer">Importador</span>
+              <span class="filter-chip" data-ctype="installer">Instalador</span>
+            </div>
+          </div>
+          <div class="panel-section" id="comp-filter-panel" style="display:none">
+            <h4>Competidores</h4>
+            <div class="chips-row" id="competitor-chips"></div>
+          </div>
+          <div class="panel-section" id="kpi-bar">
+            <h4>KPIs globales</h4>
+            <div class="kpi-row">
+              <div class="kpi-item"><span class="k-label">Proyectos</span><span class="k-val" id="k-proj">—</span></div>
+              <div class="kpi-item"><span class="k-label">Clientes</span><span class="k-val" id="k-cli">—</span></div>
+              <div class="kpi-item"><span class="k-label">Competidores</span><span class="k-val" id="k-comps">—</span></div>
+            </div>
+          </div>
+          <div class="panel-section">
+            <h4>Leyenda</h4>
+            <div id="dyn-legend"></div>
+          </div>
+        </div>
+      </div><!-- /map-left -->
+
+      <!-- Map center -->
+      <div id="map-center">
+        <div id="map-container">
+          <div id="tooltip"></div>
+        </div>
+      </div>
+
+      <!-- Right panel -->
+      <div id="map-right">
+        <div id="map-right-header">
+          <div id="d-country-name">—</div>
+          <div id="detail-empty">Selecciona un país</div>
+        </div>
+        <div class="dtabs">
+          <button class="dtab active" onclick="switchTab('projects')">Proyectos</button>
+          <button class="dtab" onclick="switchTab('clients')">Clientes</button>
+          <button class="dtab" onclick="switchTab('segments')">Segmentos</button>
+          <button class="dtab" onclick="switchTab('data')">Datos</button>
+          <button class="dtab" onclick="switchTab('competitors')">Comp.</button>
+        </div>
+        <div id="detail-scroll">
+          <div id="tab-projects"   class="detail-tab active"></div>
+          <div id="tab-clients"    class="detail-tab"></div>
+          <div id="tab-segments"   class="detail-tab"></div>
+          <div id="tab-data"       class="detail-tab"></div>
+          <div id="tab-competitors"class="detail-tab"></div>
+        </div>
+      </div>
+
+    </div><!-- /view-map -->
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+// ════════════════════════════════════════════════════════════════════════════
+//  LATAM MARKET TRACKER — main JS
+// ════════════════════════════════════════════════════════════════════════════
+
+const API = '';
+let TOKEN = localStorage.getItem('rm_token');
+let USER  = null;
+
+// ── Auth ─────────────────────────────────────────────────────────────────
+async function api(method, url, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(API + url, opts);
+  if (r.status === 401) { doLogout(); return null; }
+  if (!r.ok) return null;
+  return r.json().catch(() => null);
+}
+
+async function doLogin() {
+  const user = document.getElementById('l-user').value.trim();
+  const pass = document.getElementById('l-pass').value;
+  const err  = document.getElementById('l-err');
+  err.textContent = '';
+  const res = await fetch(API + '/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: user, password: pass })
+  }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!res || !res.token) { err.textContent = 'Credenciales incorrectas'; return; }
+  TOKEN = res.token;
+  USER  = res.user;
+  localStorage.setItem('rm_token', TOKEN);
+  localStorage.setItem('rm_user', JSON.stringify(USER));
+  showApp();
+}
+
+function doLogout() {
+  localStorage.removeItem('rm_token');
+  localStorage.removeItem('rm_user');
+  location.reload();
+}
+
+function showApp() {
+  document.getElementById('login-overlay').style.display = 'none';
+  document.getElementById('nav-username').textContent = USER?.username || '—';
+  loadGlobalKPIs();
+  renderObjChart();
+  loadObjetivos();
+  loadMercado();
+}
+
+// ── Navigation ────────────────────────────────────────────────────────────
+const VIEW_TITLES = {
+  'view-objetivos': 'Objetivos',
+  'view-mercado':   'Mercado',
+  'view-map':       'Mapa regional',
+  'view-clientes':  'Clientes',
+  'view-proyectos': 'Proyectos',
+};
+
+function showView(navEl) {
+  const viewId = navEl.dataset.view;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  navEl.classList.add('active');
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+  document.getElementById('topbar-title').textContent = VIEW_TITLES[viewId] || '';
+
+  // lazy-init map on first open
+  if (viewId === 'view-map' && !mapInitialized) {
+    initMap();
+    mapInitialized = true;
+  }
+  if (viewId === 'view-clientes')  loadClientes();
+  if (viewId === 'view-proyectos') loadProyectos();
+  if (viewId === 'view-mercado')   loadMercado();
+}
+
+// ── Global KPIs (topbar) ─────────────────────────────────────────────────
+async function loadGlobalKPIs() {
+  const date = getCurrentDate();
+  const [projects, clients] = await Promise.all([
+    api('GET', '/api/projects?date=' + date),
+    api('GET', '/api/clients?date=' + date),
+  ]);
+  const pl = (projects || []).filter(p => p.phase === 'contacted' || p.phase === 'pending');
+  document.getElementById('tb-clients').textContent  = (clients  || []).length;
+  document.getElementById('tb-projects').textContent = (projects || []).length;
+  document.getElementById('tb-pipeline').textContent = pl.length;
+}
+
+function getCurrentDate() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+// ═══════════════════════════════════════════════════════ OBJETIVOS SECTION ═
+let objYear = 2027;
+
+function setObjYear(yr, btn) {
+  objYear = yr;
+  document.querySelectorAll('#view-objetivos .period-bar .period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadObjetivos();
+}
+
+async function loadObjetivos() {
+  const data = await api('GET', `/api/objectives/summary?year=${objYear}`);
+  const targets = { 2026: 0, 2027: 900000, 2028: 1750000 };
+  const target  = targets[objYear] || 0;
+
+  const sales      = data?.total_sales      || 0;
+  const containers = data?.total_containers || 0;
+  const wonProj    = data?.won_projects     || 0;
+  const newClients = data?.new_clients      || 0;
+
+  const fmt = n => n >= 1000000 ? '$' + (n/1000000).toFixed(2) + 'M'
+    : n >= 1000 ? '$' + (n/1000).toFixed(1) + 'K' : '$' + n;
+
+  document.getElementById('obj-sales').textContent      = fmt(sales);
+  document.getElementById('obj-containers').textContent = containers;
+  document.getElementById('obj-won').textContent        = wonProj;
+  document.getElementById('obj-clients').textContent    = newClients;
+
+  const targetLabel = target ? `de ${fmt(target)} target ${objYear}` : `${objYear} — período de transición`;
+  document.getElementById('obj-sales-sub').textContent = targetLabel;
+
+  // Bonus KPIs
+  const products = data?.new_products || 0;
+  const dealers  = data?.new_dealers  || 0;
+  const projects = data?.won_projects || 0;
+  const visits   = data?.total_visits || 0;
+
+  document.getElementById('bk-products').textContent = products;
+  document.getElementById('bk-dealers').textContent  = dealers;
+  document.getElementById('bk-projects').textContent = projects;
+  document.getElementById('bk-visits').textContent   = visits;
+
+  document.getElementById('bk-products-bar').style.width = Math.min(100, products / 3 * 100) + '%';
+  document.getElementById('bk-dealers-bar').style.width  = Math.min(100, dealers  / 5 * 100) + '%';
+  document.getElementById('bk-projects-bar').style.width = Math.min(100, projects / 10 * 100) + '%';
+  document.getElementById('bk-visits-bar').style.width   = Math.min(100, visits   / 24 * 100) + '%';
+}
+
+function renderObjChart() {
+  const el = document.getElementById('obj-chart-area');
+  el.innerHTML = '';
+  const W = el.clientWidth || 600, H = 190;
+  const margin = { top: 20, right: 30, bottom: 30, left: 60 };
+  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
+
+  const svg = d3.select(el).append('svg')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('preserveAspectRatio', 'xMidYMid meet');
+
+  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+  const data = [
+    { year: 2026, target: 0       },
+    { year: 2027, target: 900000  },
+    { year: 2028, target: 1750000 },
+  ];
+  const labels = { 2026: 'Transición', 2027: '$900K', 2028: '$1.75M' };
+
+  const x = d3.scaleLinear().domain([2026, 2028]).range([0, w]);
+  const y = d3.scaleLinear().domain([0, 2000000]).range([h, 0]);
+
+  // Grid lines
+  const gridG = g.append('g').call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(''));
+  gridG.selectAll('line').attr('stroke', '#2a3048').attr('stroke-dasharray', '3,3');
+  gridG.select('.domain').remove();
+
+  // Area
+  const area = d3.area().x(d => x(d.year)).y0(h).y1(d => y(d.target)).curve(d3.curveCatmullRom);
+  g.append('path').datum(data).attr('fill', 'rgba(59,125,216,.12)').attr('d', area);
+
+  // Line
+  const line = d3.line().x(d => x(d.year)).y(d => y(d.target)).curve(d3.curveCatmullRom);
+  g.append('path').datum(data).attr('fill', 'none').attr('stroke', '#3b7dd8').attr('stroke-width', 2.5).attr('d', line);
+
+  // Points + labels
+  data.forEach(d => {
+    g.append('circle').attr('cx', x(d.year)).attr('cy', y(d.target)).attr('r', 5)
+      .attr('fill', '#3b7dd8').attr('stroke', '#0f1117').attr('stroke-width', 2);
+    g.append('text').attr('x', x(d.year)).attr('y', y(d.target) - 12)
+      .attr('text-anchor', 'middle').attr('font-size', 11).attr('fill', '#e2e8f0')
+      .text(labels[d.year]);
+  });
+
+  // Axes
+  g.append('g').attr('transform', `translate(0,${h})`)
+    .call(d3.axisBottom(x).ticks(3).tickFormat(d3.format('d')))
+    .selectAll('text').attr('fill', '#64748b').attr('font-size', 10);
+  g.append('g')
+    .call(d3.axisLeft(y).ticks(4).tickFormat(v => v >= 1e6 ? '$' + v/1e6 + 'M' : v >= 1e3 ? '$' + v/1e3 + 'K' : '$' + v))
+    .selectAll('text').attr('fill', '#64748b').attr('font-size', 10);
+
+  g.selectAll('.domain').attr('stroke', '#2a3048');
+  g.selectAll('.tick line').attr('stroke', '#2a3048');
+}
+
+// ════════════════════════════════════════════════════════ MERCADO SECTION ═
+let mktYear = 2027;
+
+function setMktYear(yr, btn) {
+  mktYear = yr;
+  document.querySelectorAll('#view-mercado .period-bar .period-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadMercado();
+}
+
+const COUNTRY_NAMES_ES = {
+  MEX:'México', GTM:'Guatemala', BLZ:'Belice', SLV:'El Salvador', HND:'Honduras',
+  NIC:'Nicaragua', CRI:'Costa Rica', PAN:'Panamá', COL:'Colombia',
+  DOM:'Rep. Dominicana', PRI:'Puerto Rico'
+};
+
+async function loadMercado() {
+  const countries = ['GTM','HND','SLV','NIC','CRI','PAN','COL','DOM','MEX'];
+  const dateStr = mktYear + '-12';
+  const [projRes, ...dataRows] = await Promise.all([
+    api('GET', `/api/projects?date=${dateStr}`),
+    ...countries.map(c => api('GET', `/api/countries/${c}/data?date=${dateStr}`))
+  ]);
+
+  const stats = countries.map((c, i) => {
+    const d = dataRows[i] || {};
+    const projs = (projRes || []).filter(p => p.country_code === c);
+    const closed   = projs.filter(p => p.phase === 'won' || p.phase === 'mature').length;
+    const pipeline = projs.filter(p => p.phase === 'pending' || p.phase === 'contacted').length;
+    return { code: c, name: COUNTRY_NAMES_ES[c] || c, pipeline, closed, potential: d.potential_score || 0, status: d.status || 'prospect' };
+  });
+
+  renderMktChart(stats);
+  renderMktTable(stats);
+}
+
+function renderMktChart(stats) {
+  const el = document.getElementById('mkt-chart-area');
+  el.innerHTML = '';
+  const W = el.clientWidth || 600, H = 210;
+  const margin = { top: 15, right: 20, bottom: 50, left: 40 };
+  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
+
+  const svg = d3.select(el).append('svg')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('preserveAspectRatio', 'xMidYMid meet');
+  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+  const keys = ['pipeline', 'closed'];
+  const x0 = d3.scaleBand().domain(stats.map(d => d.code)).range([0, w]).padding(.25);
+  const x1 = d3.scaleBand().domain(keys).range([0, x0.bandwidth()]).padding(.1);
+  const maxY = d3.max(stats, d => Math.max(d.pipeline, d.closed)) || 5;
+  const y = d3.scaleLinear().domain([0, maxY + 1]).range([h, 0]);
+  const colors = { pipeline: '#3b7dd8', closed: '#10b981' };
+
+  g.append('g').attr('transform', `translate(0,${h})`)
+    .call(d3.axisBottom(x0).tickFormat(c => (COUNTRY_NAMES_ES[c] || c).slice(0,6)))
+    .selectAll('text').attr('fill', '#64748b').attr('font-size', 9)
+    .attr('transform', 'rotate(-30)').attr('text-anchor', 'end');
+  g.append('g').call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('d')))
+    .selectAll('text').attr('fill', '#64748b').attr('font-size', 10);
+  g.selectAll('.domain, .tick line').attr('stroke', '#2a3048');
+
+  const countryG = g.selectAll('.cg').data(stats).enter().append('g')
+    .attr('transform', d => `translate(${x0(d.code)},0)`);
+
+  keys.forEach(k => {
+    countryG.append('rect')
+      .attr('x', x1(k)).attr('y', d => y(d[k])).attr('width', x1.bandwidth())
+      .attr('height', d => h - y(d[k])).attr('fill', colors[k]).attr('rx', 2);
+  });
+
+  // legend
+  const leg = svg.append('g').attr('transform', `translate(${margin.left},${H - 12})`);
+  [['pipeline','#3b7dd8','Pipeline'],['closed','#10b981','Cerrado']].forEach(([k,c,l], i) => {
+    const gx = i * 100;
+    leg.append('rect').attr('x', gx).attr('y', 0).attr('width', 10).attr('height', 10).attr('fill', c).attr('rx', 2);
+    leg.append('text').attr('x', gx + 14).attr('y', 9).attr('font-size', 10).attr('fill', '#64748b').text(l);
+  });
+}
+
+function renderMktTable(stats) {
+  const tbody = document.getElementById('mkt-tbody');
+  if (!stats.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1rem">Sin datos</td></tr>'; return; }
+  tbody.innerHTML = stats.map(s => {
+    const pct = s.potential ? Math.min(100, s.potential) : 0;
+    const statusClass = s.status === 'active' ? 'badge-active' : s.status === 'inactive' ? 'badge-inactive' : 'badge-prospect';
+    const statusLabel = s.status === 'active' ? 'Activo' : s.status === 'inactive' ? 'Inactivo' : 'Prospecto';
+    return `<tr>
+      <td><strong>${s.name}</strong></td>
+      <td>${s.pipeline}</td>
+      <td>${s.closed}</td>
+      <td><div style="display:flex;align-items:center;gap:.4rem"><div class="progress-wrap" style="flex:1;min-width:50px"><div class="progress-bar" style="width:${pct}%;background:var(--accent)"></div></div><span style="font-size:.68rem;color:var(--muted)">${pct}%</span></div></td>
+      <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════ CLIENTES SECTION ═
+async function loadClientes() {
+  const country = document.getElementById('filter-country-c').value;
+  const date    = getCurrentDate();
+  const url     = `/api/clients?date=${date}` + (country ? `&country=${country}` : '');
+  const clients = await api('GET', url);
+  renderClientes(clients || []);
+}
+
+function renderClientes(clients) {
+  const grid = document.getElementById('clientes-grid');
+  if (!clients.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="es-icon">🏢</div>
+      <p>Aún no hay clientes registrados. Agrega el primero para empezar el seguimiento.</p>
+      <button class="btn-primary" onclick="openModal('client')">Agregar cliente</button>
+    </div>`;
+    return;
+  }
+  const typeColors = {dealer:'#f97316',specialized_chain:'#ec4899',project_manager:'#06b6d4',developer:'#84cc16',importer:'#a78bfa',installer:'#fb7185'};
+  grid.innerHTML = clients.map(c => {
+    const visits  = c.visit_count || 0;
+    const target_v = 4;
+    const dots    = Array.from({length: target_v}, (_, i) => `<div class="visit-dot${i < visits ? ' done' : ''}"></div>`).join('');
+    const sales   = c.sales_ytd ? '$' + Number(c.sales_ytd).toLocaleString() : '—';
+    const containers = c.containers_ytd || 0;
+    const col     = typeColors[c.client_type] || '#64748b';
+    return `<div class="client-card">
+      <div class="cc-header">
+        <div>
+          <div class="cc-name">${c.name}</div>
+          <div class="cc-country">${COUNTRY_NAMES_ES[c.country_code] || c.country_code}</div>
+        </div>
+        <span class="cc-type-pill" style="background:${col}22;color:${col}">${(c.client_type||'—').replace('_',' ')}</span>
+      </div>
+      <div class="cc-kpis">
+        <div class="cc-kpi"><div class="cc-kpi-label">Ventas YTD</div><div class="cc-kpi-val">${sales}</div></div>
+        <div class="cc-kpi"><div class="cc-kpi-label">Contenedores</div><div class="cc-kpi-val">${containers}</div></div>
+      </div>
+      <div class="cc-pipeline">Pipeline: <strong>${c.pipeline_stage || '—'}</strong></div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span style="font-size:.65rem;color:var(--muted)">Visitas trim.</span>
+        <div class="cc-visits">${dots}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════ PROYECTOS SECTION ═
+async function loadProyectos() {
+  const country = document.getElementById('filter-country-p').value;
+  const date    = getCurrentDate();
+  const url     = `/api/projects?date=${date}` + (country ? `&country=${country}` : '');
+  const projects = await api('GET', url);
+  renderProyectos(projects || []);
+}
+
+function renderProyectos(projects) {
+  ['pending','contacted','won','mature'].forEach(ph => {
+    document.getElementById('pt-' + ph).textContent = projects.filter(p => p.phase === ph).length;
+  });
+  const tbody = document.getElementById('proj-tbody');
+  if (!projects.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:2rem">Sin proyectos registrados</td></tr>';
+    return;
+  }
+  tbody.innerHTML = projects.map(p => {
+    const val   = p.value_usd ? '$' + Number(p.value_usd).toLocaleString() : '—';
+    const close = p.expected_close ? p.expected_close.slice(0, 7) : '—';
+    return `<tr>
+      <td><strong>${p.name}</strong></td>
+      <td>${p.client_name || '—'}</td>
+      <td>${COUNTRY_NAMES_ES[p.country_code] || p.country_code}</td>
+      <td><span class="phase-pill ${p.phase || 'pending'}">${p.phase || 'pending'}</span></td>
+      <td style="text-align:right">${val}</td>
+      <td>${close}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════ MAP SECTION ═
+let mapInitialized = false;
+let mapData = { projects: [], clients: [], projSummary: {} };
+let selectedCountry = null;
+let currentTab   = 'projects';
+let timeMode     = 'snapshot';
+let activePhase  = 'all';
+let activeCtype  = 'all';
+let activeComp   = 'all';
+let snapshots    = [];
+let currentSnap  = 0;
+
+const ID_TO_ISO = {484:'MEX',320:'GTM',84:'BLZ',340:'HND',222:'SLV',558:'NIC',188:'CRI',591:'PAN',170:'COL',214:'DOM',630:'PRI',388:'JAM',780:'TTO',44:'BHS',52:'BRB'};
+const ISLAND_DEFS = [
+  { key:'JAM', type:'ellipse', cx:358, cy:289, rx:22, ry:10 },
+  { key:'PRI', type:'rect',    x:455,  y:257,  w:34,  h:16  },
+  { key:'BRB', type:'circle',  cx:498, cy:339, r:8         },
+  { key:'TTO', type:'ellipse', cx:432, cy:393, rx:18, ry:11 },
+  { key:'ABW', type:'ellipse', cx:346, cy:383, rx:8,  ry:5  },
+  { key:'CUW', type:'ellipse', cx:364, cy:386, rx:10, ry:5  },
+  { key:'BHS', type:'ellipse', cx:374, cy:194, rx:14, ry:8  },
+];
+const COUNTRY_PX = {
+  MEX:{x:160,y:165}, GTM:{x:188,y:242}, BLZ:{x:222,y:220}, HND:{x:228,y:255},
+  SLV:{x:202,y:272}, NIC:{x:220,y:300}, CRI:{x:213,y:340}, PAN:{x:250,y:372},
+  COL:{x:288,y:435}, DOM:{x:416,y:260}, PRI:{x:472,y:265}, JAM:{x:358,y:289},
+  TTO:{x:432,y:393}, BHS:{x:374,y:194}, BRB:{x:498,y:339}, ABW:{x:346,y:383}, CUW:{x:364,y:386}
+};
+const PHASE_COLOR = { pending:'#f59e0b', contacted:'#3b82f6', won:'#10b981', mature:'#8b5cf6' };
+const TYPE_COLOR  = { dealer:'#f97316', specialized_chain:'#ec4899', project_manager:'#06b6d4', developer:'#84cc16', importer:'#a78bfa', installer:'#fb7185' };
+const COUNTRY_NAMES = {MEX:'México',GTM:'Guatemala',BLZ:'Belice',SLV:'El Salvador',HND:'Honduras',NIC:'Nicaragua',CRI:'Costa Rica',PAN:'Panamá',COL:'Colombia',DOM:'República Dominicana',PRI:'Puerto Rico',JAM:'Jamaica',TTO:'Trinidad y Tobago',BHS:'Bahamas',BRB:'Barbados',ABW:'Aruba',CUW:'Curazao'};
+
+function setTimeMode(mode) {
+  timeMode = mode;
+  document.getElementById('mode-snap').classList.toggle('active', mode === 'snapshot');
+  document.getElementById('mode-evo').classList.toggle('active', mode === 'evolution');
+  document.getElementById('map-timebar').style.display = mode === 'evolution' ? '' : 'none';
+  if (mode === 'evolution' && !snapshots.length) loadSnapshots();
+  loadMapData();
+}
+
+async function loadSnapshots() {
+  const s = await api('GET', '/api/projects/snapshots');
+  snapshots = (s || []).map(r => r.snapshot_date).sort();
+  const sl = document.getElementById('time-slider');
+  sl.max   = Math.max(0, snapshots.length - 1);
+  sl.value = snapshots.length - 1;
+  currentSnap = snapshots.length - 1;
+  document.getElementById('time-label').textContent = snapshots[currentSnap] || '—';
+}
+
+function onSlide(v) {
+  currentSnap = +v;
+  document.getElementById('time-label').textContent = snapshots[currentSnap] || '—';
+  loadMapData();
+}
+
+function getDateParam() {
+  if (timeMode === 'evolution' && snapshots.length) return snapshots[currentSnap];
+  return getCurrentDate();
+}
+
+function onLayerChange() {
+  const layer = document.getElementById('active-layer').value;
+  document.getElementById('phase-filter-panel').style.display  = layer === 'projects' ? '' : 'none';
+  document.getElementById('ctype-filter-panel').style.display  = layer === 'clients'  ? '' : 'none';
+  document.getElementById('comp-filter-panel').style.display   = layer === 'potential'? '' : 'none';
+  updateLegend();
+  renderMapMarkers();
+}
+
+async function loadMapData() {
+  const date = getDateParam();
+  const [projects, clients, projSummary] = await Promise.all([
+    api('GET', `/api/projects?date=${date}`),
+    api('GET', `/api/clients?date=${date}`),
+    api('GET', `/api/projects/by-country?date=${date}`),
+  ]);
+  mapData.projects    = projects    || [];
+  mapData.clients     = clients     || [];
+  mapData.projSummary = projSummary || {};
+  document.getElementById('k-proj').textContent = mapData.projects.length;
+  document.getElementById('k-cli').textContent  = mapData.clients.length;
+  updateCountryFills();
+  renderMapMarkers();
+  if (selectedCountry) switchTab(currentTab, selectedCountry);
+}
+
+async function initMap() {
+  const container = document.getElementById('map-container');
+  const W = container.clientWidth  || 600;
+  const H = container.clientHeight || 500;
+  const svg = d3.select('#map-container').append('svg')
+    .attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('preserveAspectRatio', 'xMidYMid meet');
+
+  const projection = d3.geoMercator()
+    .center([-78, 14]).scale(Math.min(W, H) * 1.8)
+    .translate([W / 2, H / 2]);
+  const path = d3.geoPath().projection(projection);
+
+  const world = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+  const countries = topojson.feature(world, world.objects.countries);
+
+  svg.append('g').selectAll('path')
+    .data(countries.features.filter(d => ID_TO_ISO[+d.id]))
+    .enter().append('path')
+    .attr('class', 'country-path')
+    .attr('id', d => 'cp-' + ID_TO_ISO[+d.id])
+    .attr('d', path)
+    .on('click', (e, d) => selectCountry(ID_TO_ISO[+d.id]))
+    .on('mouseenter', (e, d) => showCountryTip(e, ID_TO_ISO[+d.id]))
+    .on('mousemove', moveTip)
+    .on('mouseleave', hideTip);
+
+  ISLAND_DEFS.forEach(s => {
+    let el;
+    if      (s.type === 'ellipse') el = svg.append('ellipse').attr('cx',s.cx).attr('cy',s.cy).attr('rx',s.rx).attr('ry',s.ry);
+    else if (s.type === 'rect')    el = svg.append('rect').attr('x',s.x).attr('y',s.y).attr('width',s.w).attr('height',s.h);
+    else                           el = svg.append('circle').attr('cx',s.cx).attr('cy',s.cy).attr('r',s.r);
+    el.attr('id','island-'+s.key).attr('cursor','pointer')
+      .on('click', () => selectCountry(s.key))
+      .on('mouseenter', e => showCountryTip(e, s.key))
+      .on('mousemove', moveTip).on('mouseleave', hideTip);
+  });
+
+  svg.append('g').attr('id', 'markers-layer');
+  await loadMapData();
+  await loadCompetitorChips();
+  updateLegend();
+}
+
+function updateCountryFills() {
+  Object.keys(COUNTRY_PX).forEach(code => {
+    const ps    = mapData.projSummary[code] || {};
+    const total = Object.values(ps).reduce((a,b)=>a+b,0);
+    const fill  = total > 0 ? '#253347' : '#1e2a3a';
+    const cp  = document.getElementById('cp-' + code);
+    if (cp)  cp.style.fill  = fill;
+    const isl = document.getElementById('island-' + code);
+    if (isl) isl.style.fill = fill;
+  });
+}
+
+function renderMapMarkers() {
+  const layer = document.getElementById('active-layer').value;
+  const ml = d3.select('#markers-layer');
+  ml.selectAll('*').remove();
+  if      (layer === 'projects') renderProjectMarkers(ml);
+  else if (layer === 'clients')  renderClientMarkers(ml);
+  else if (layer === 'segments') renderSegmentMarkers(ml);
+}
+
+function renderProjectMarkers(ml) {
+  let projs = mapData.projects;
+  if (activePhase !== 'all') projs = projs.filter(p => p.phase === activePhase);
+  projs.forEach(p => {
+    const pos = COUNTRY_PX[p.country_code]; if (!pos) return;
+    const jx = pos.x + (Math.random()-.5)*28, jy = pos.y + (Math.random()-.5)*28;
+    const col = PHASE_COLOR[p.phase] || '#6b7280';
+    const grp = ml.append('g').style('cursor','pointer')
+      .on('click', () => selectCountry(p.country_code))
+      .on('mouseenter', e => tip(e, `<h4>${p.name}</h4><div class="t-row"><span class="t-key">Fase</span><span>${p.phase||'—'}</span></div>${p.value_usd?`<div class="t-row"><span class="t-key">Valor</span><span>$${Number(p.value_usd).toLocaleString()}</span></div>`:''}`))
+      .on('mousemove', moveTip).on('mouseleave', hideTip);
+    grp.append('circle').attr('cx',jx).attr('cy',jy).attr('r',5)
+      .attr('fill',col).attr('stroke','#0f1117').attr('stroke-width',1.5).attr('opacity',.85);
+  });
+}
+
+function renderClientMarkers(ml) {
+  let cls = mapData.clients;
+  if (activeCtype !== 'all') cls = cls.filter(c => c.client_type === activeCtype);
+  cls.forEach(c => {
+    const pos = COUNTRY_PX[c.country_code]; if (!pos) return;
+    const jx = pos.x + (Math.random()-.5)*30, jy = pos.y + (Math.random()-.5)*30;
+    const col = TYPE_COLOR[c.client_type] || '#6b7280';
+    const grp = ml.append('g').style('cursor','pointer')
+      .on('click', () => selectCountry(c.country_code))
+      .on('mouseenter', e => tip(e, `<h4>${c.name}</h4><div class="t-row"><span class="t-key">Tipo</span><span>${c.client_type}</span></div>`))
+      .on('mousemove', moveTip).on('mouseleave', hideTip);
+    grp.append('rect').attr('x',jx-6).attr('y',jy-6).attr('width',12).attr('height',12)
+      .attr('transform',`rotate(45,${jx},${jy})`).attr('fill',col).attr('stroke','#0f1117').attr('stroke-width',1.5);
+  });
+}
+
+function renderSegmentMarkers(ml) {
+  const date = getDateParam();
+  Object.keys(COUNTRY_PX).forEach(async code => {
+    const segs = await api('GET', `/api/countries/${code}/segments?date=${date}`);
+    if (!segs) return;
+    const segFields = ['industry','home','retail','hospitality','data_center','health'];
+    const count = segFields.filter(s=>segs[s]).length;
+    if (!count) return;
+    const pos = COUNTRY_PX[code];
+    ml.append('circle').attr('cx',pos.x).attr('cy',pos.y).attr('r',6+count*2)
+      .attr('fill','#0d9488').attr('opacity',.7).attr('stroke','#0f1117').attr('stroke-width',1);
+    ml.append('text').attr('x',pos.x).attr('y',pos.y+4).attr('text-anchor','middle')
+      .attr('font-size',9).attr('fill','white').attr('font-weight','600').text(count);
+  });
+}
+
+// ── Tooltips ─────────────────────────────────────────────────────────────
+function showCountryTip(e, code) {
+  const name    = COUNTRY_NAMES[code] || code;
+  const ps      = mapData.projSummary[code] || {};
+  const total   = Object.values(ps).reduce((a,b)=>a+b,0);
+  const clients = mapData.clients.filter(c=>c.country_code===code).length;
+  tip(e, `<h4>${name}</h4><div class="t-row"><span class="t-key">Proyectos</span><span>${total}</span></div><div class="t-row"><span class="t-key">Clientes</span><span>${clients}</span></div>`);
+}
+function tip(e, html) {
+  const t = document.getElementById('tooltip');
+  t.innerHTML = html; t.style.display = 'block'; moveTip(e);
+}
+function moveTip(e) {
+  const r = document.getElementById('map-container').getBoundingClientRect();
+  const t = document.getElementById('tooltip');
+  let lx = e.clientX - r.left + 14, ly = e.clientY - r.top - 20;
+  if (lx + 230 > r.width) lx = e.clientX - r.left - 240;
+  if (ly < 0) ly = 10;
+  t.style.left = lx + 'px'; t.style.top = ly + 'px';
+}
+function hideTip() { document.getElementById('tooltip').style.display = 'none'; }
+
+// ── Country detail panel ──────────────────────────────────────────────────
+async function selectCountry(code) {
+  selectedCountry = code;
+  d3.selectAll('.country-path').classed('selected', d => ID_TO_ISO[+d.id] === code);
+  ISLAND_DEFS.forEach(s => d3.select('#island-'+s.key).classed('selected', s.key===code));
+  document.getElementById('d-country-name').textContent = COUNTRY_NAMES[code] || code;
+  document.getElementById('detail-empty').style.display = 'none';
+  switchTab(currentTab, code);
+}
+
+function switchTab(tab, code) {
+  currentTab = tab;
+  code = code || selectedCountry;
+  const tabKeys = ['projects','clients','segments','data','competitors'];
+  document.querySelectorAll('.dtab').forEach((b,i) => b.classList.toggle('active', tabKeys[i] === tab));
+  document.querySelectorAll('.detail-tab').forEach(t => t.style.display = 'none');
+  const activeEl = document.getElementById('tab-' + tab);
+  if (activeEl) activeEl.style.display = '';
+  if (!code) return;
+  const date = getDateParam();
+  if      (tab==='projects')    renderTabProjects(code, date);
+  else if (tab==='clients')     renderTabClients(code, date);
+  else if (tab==='segments')    renderTabSegments(code, date);
+  else if (tab==='data')        renderTabData(code, date);
+  else if (tab==='competitors') renderTabCompetitors(code, date);
+}
+
+async function renderTabProjects(code, date) {
+  const el = document.getElementById('tab-projects');
+  const projs = mapData.projects.filter(p => p.country_code === code);
+  if (!projs.length) { el.innerHTML = '<div style="color:var(--muted);font-size:.8rem;padding:.5rem 0">Sin proyectos para este período.</div>'; return; }
+  el.innerHTML = projs.map(p => `<div class="item-card">
+    <div class="ic-name">${p.name} <span class="badge ${p.phase||'pending'}">${p.phase||'pendiente'}</span></div>
+    <div class="ic-meta">${p.client_name||''} ${p.value_usd?'· $'+Number(p.value_usd).toLocaleString():''}</div>
+  </div>`).join('');
+}
+
+async function renderTabClients(code, date) {
+  const el  = document.getElementById('tab-clients');
+  const cls = mapData.clients.filter(c => c.country_code === code);
+  if (!cls.length) { el.innerHTML = '<div style="color:var(--muted);font-size:.8rem;padding:.5rem 0">Sin clientes para este período.</div>'; return; }
+  const grouped = {};
+  cls.forEach(c => { if(!grouped[c.client_type]) grouped[c.client_type]=[]; grouped[c.client_type].push(c); });
+  el.innerHTML = Object.entries(grouped).map(([type, list]) =>
+    `<div class="detail-section"><h4>${type.replace('_',' ')}</h4>` +
+    list.map(c => {
+      const extra = type === 'dealer' ? `Stock: ${c.has_stock?'✅':'❌'} · Vendedores: ${c.num_salespeople||0}` : (c.contact_name||'');
+      return `<div class="item-card"><div class="ic-name">${c.name}</div><div class="ic-meta">${extra}</div></div>`;
+    }).join('') + '</div>'
+  ).join('');
+}
+
+async function renderTabSegments(code, date) {
+  const el   = document.getElementById('tab-segments');
+  const segs = await api('GET', `/api/countries/${code}/segments?date=${date}`);
+  const fields = ['industry','home','retail','hospitality','data_center','health'];
+  const labels = { industry:'Industria', home:'Hogar', retail:'Retail', hospitality:'Hospitality', data_center:'Data Center', health:'Salud' };
+  el.innerHTML = '<div class="seg-grid">' + fields.map(f =>
+    `<div class="seg-tag ${segs&&segs[f]?'on':'off'}">${labels[f]}</div>`
+  ).join('') + '</div>' + (segs?.notes ? `<div style="margin-top:.5rem;font-size:.75rem;color:var(--muted)">${segs.notes}</div>` : '');
+}
+
+async function renderTabData(code, date) {
+  const el = document.getElementById('tab-data');
+  const d  = await api('GET', `/api/countries/${code}/data?date=${date}`);
+  if (!d) { el.innerHTML = '<div style="color:var(--muted);font-size:.8rem;padding:.5rem 0">Sin datos registrados.</div>'; return; }
+  el.innerHTML = `<div class="detail-section"><h4>Economía</h4>
+    <div class="data-row"><span class="data-key">Población</span><span class="data-val">${(d.population||0).toLocaleString()}</span></div>
+    <div class="data-row"><span class="data-key">PIB</span><span class="data-val">$${(d.gdp_usd||0).toLocaleString()}M USD</span></div>
+    <div class="data-row"><span class="data-key">Registro</span><span class="data-val">${d.snapshot_date||'—'}</span></div>
+    ${d.notes?`<div class="data-row"><span class="data-key">Notas</span><span class="data-val">${d.notes}</span></div>`:''}
+  </div>`;
+}
+
+async function renderTabCompetitors(code, date) {
+  const el    = document.getElementById('tab-competitors');
+  const comps = await api('GET', `/api/countries/${code}/competitors?date=${date}`);
+  if (!comps||!comps.length) { el.innerHTML = '<div style="color:var(--muted);font-size:.8rem;padding:.5rem 0">Sin competidores registrados.</div>'; return; }
+  el.innerHTML = comps.map(c => {
+    const flags = [
+      c.direct_presence  && '<span class="comp-icon ok">Presencia directa</span>',
+      c.seller_factory   && '<span class="comp-icon ok">Vende fábrica</span>',
+      c.through_dealers  && '<span class="comp-icon">Dealers</span>',
+      c.stock_in_country && '<span class="comp-icon">Stock país</span>',
+    ].filter(Boolean).join(' ');
+    return `<div class="comp-row"><strong style="flex:1;font-size:.8rem">${c.competitor_name}</strong>${flags||'<span style="color:var(--muted);font-size:.72rem">Sin presencia</span>'}</div>`;
+  }).join('');
+}
+
+async function loadCompetitorChips() {
+  const comps = await api('GET', '/api/countries/competitors/all');
+  document.getElementById('k-comps').textContent = (comps||[]).length;
+  const el = document.getElementById('competitor-chips');
+  el.innerHTML = '<span class="filter-chip active" data-comp="all">Todos</span>' +
+    (comps||[]).map(c=>`<span class="filter-chip" data-comp="${c.id}">${c.name}</span>`).join('');
+  el.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.onclick = () => {
+      el.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+      chip.classList.add('active');
+      activeComp = chip.dataset.comp;
+    };
+  });
+}
+
+// chip filters (map)
+document.getElementById('phase-chips').addEventListener('click', e => {
+  const chip = e.target.closest('.filter-chip'); if (!chip) return;
+  document.querySelectorAll('#phase-chips .filter-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  activePhase = chip.dataset.phase;
+  renderMapMarkers();
+});
+document.getElementById('client-type-chips').addEventListener('click', e => {
+  const chip = e.target.closest('.filter-chip'); if (!chip) return;
+  document.querySelectorAll('#client-type-chips .filter-chip').forEach(c=>c.classList.remove('active'));
+  chip.classList.add('active');
+  activeCtype = chip.dataset.ctype;
+  renderMapMarkers();
+});
+
+function updateLegend() {
+  const layer = document.getElementById('active-layer').value;
+  const el    = document.getElementById('dyn-legend');
+  if (layer === 'projects') {
+    el.innerHTML = Object.entries(PHASE_COLOR).map(([k,v])=>
+      `<div class="leg-row"><div class="leg-dot" style="background:${v}"></div><span style="font-size:.75rem">${k}</span></div>`).join('');
+  } else if (layer === 'clients') {
+    const labels = {dealer:'Dealer',specialized_chain:'Cadena',project_manager:'Proj.Mgr',developer:'Developer',importer:'Importador',installer:'Instalador'};
+    el.innerHTML = Object.entries(TYPE_COLOR).map(([k,v])=>
+      `<div class="leg-row"><div class="leg-dia" style="background:${v}"></div><span style="font-size:.75rem">${labels[k]}</span></div>`).join('');
+  } else {
+    el.innerHTML = '<span style="font-size:.75rem;color:var(--muted)">—</span>';
+  }
+}
+
+// ═══════════════════════════════════════════════════════ DATA ENTRY MODALS ═
+let modalType = null;
+
+function openModal(type) {
+  modalType = type;
+  const modal = document.getElementById('modal-backdrop');
+  const title = document.getElementById('modal-title');
+  const body  = document.getElementById('modal-body');
+  const countryOptions = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${c}">${n}</option>`).join('');
+
+  const forms = {
+    sales: {
+      t: 'Registrar ventas',
+      h: `<div class="form-grid2">
+        <div class="form-row"><label>Año</label><select id="f-year"><option>2026</option><option selected>2027</option><option>2028</option></select></div>
+        <div class="form-row"><label>Mes</label><select id="f-month">${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option value="${m}">${m}</option>`).join('')}</select></div>
+      </div>
+      <div class="form-row"><label>País</label><select id="f-country"><option value="">Global</option>${countryOptions}</select></div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Ventas USD</label><input id="f-sales" type="number" placeholder="0"></div>
+        <div class="form-row"><label>Contenedores</label><input id="f-containers" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
+    },
+    client: {
+      t: 'Nuevo cliente',
+      h: `<div class="form-row"><label>Nombre</label><input id="f-name" type="text"></div>
+      <div class="form-grid2">
+        <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+        <div class="form-row"><label>Tipo</label><select id="f-type">
+          <option value="dealer">Dealer</option>
+          <option value="specialized_chain">Cadena especializada</option>
+          <option value="project_manager">Project Manager</option>
+          <option value="developer">Developer</option>
+          <option value="importer">Importador</option>
+          <option value="installer">Instalador</option>
+        </select></div>
+      </div>
+      <div class="form-row"><label>Contacto</label><input id="f-contact" type="text"></div>
+      <div class="form-row"><label>Etapa pipeline</label><select id="f-pipeline">
+        <option value="">Sin pipeline</option><option value="prospecto">Prospecto</option>
+        <option value="primer_contacto">Primer contacto</option><option value="propuesta">Propuesta enviada</option>
+        <option value="negociacion">Negociación</option><option value="cerrado">Cerrado</option>
+      </select></div>`
+    },
+    project: {
+      t: 'Nuevo proyecto',
+      h: `<div class="form-row"><label>Nombre del proyecto</label><input id="f-name" type="text"></div>
+      <div class="form-grid2">
+        <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+        <div class="form-row"><label>Fase</label><select id="f-phase">
+          <option value="pending">Pendiente</option><option value="contacted">Contactado</option>
+          <option value="won">Won</option><option value="mature">Mature</option>
+        </select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Valor USD</label><input id="f-value" type="number" placeholder="0"></div>
+        <div class="form-row"><label>Cierre estimado</label><input id="f-close" type="month"></div>
+      </div>
+      <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
+    },
+    'country-data': {
+      t: 'Actualizar datos de país',
+      h: `<div class="form-grid2">
+        <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+        <div class="form-row"><label>Estado</label><select id="f-status">
+          <option value="prospect">Prospecto</option><option value="active">Activo</option><option value="inactive">Inactivo</option>
+        </select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Potencial (0–100)</label><input id="f-potential" type="number" min="0" max="100"></div>
+        <div class="form-row"><label>Período</label><input id="f-period" type="month"></div>
+      </div>
+      <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
+    }
+  };
+
+  const f = forms[type];
+  if (!f) return;
+  title.textContent = f.t;
+  body.innerHTML    = f.h;
+  modal.classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('open');
+  modalType = null;
+}
+
+async function saveModal() {
+  const g = id => document.getElementById(id);
+  const v = id => { const el = g(id); return el ? el.value : ''; };
+
+  if (modalType === 'sales') {
+    await api('POST', '/api/objectives/sales', {
+      snapshot_date: `${v('f-year')}-${String(v('f-month')).padStart(2,'0')}`,
+      country_code: v('f-country') || null,
+      sales_usd:    parseFloat(v('f-sales'))      || 0,
+      containers:   parseInt(v('f-containers'))   || 0,
+      notes:        v('f-notes'),
+    });
+    loadObjetivos();
+  } else if (modalType === 'client') {
+    await api('POST', '/api/clients', {
+      name:           v('f-name'),
+      country_code:   v('f-country'),
+      client_type:    v('f-type'),
+      contact_name:   v('f-contact'),
+      pipeline_stage: v('f-pipeline'),
+      snapshot_date:  getCurrentDate(),
+    });
+    loadClientes();
+  } else if (modalType === 'project') {
+    await api('POST', '/api/projects', {
+      name:           v('f-name'),
+      country_code:   v('f-country'),
+      phase:          v('f-phase'),
+      value_usd:      parseFloat(v('f-value')) || null,
+      expected_close: v('f-close') || null,
+      notes:          v('f-notes'),
+      snapshot_date:  getCurrentDate(),
+    });
+    loadProyectos();
+  } else if (modalType === 'country-data') {
+    const country = v('f-country');
+    await api('POST', `/api/countries/${country}/data`, {
+      country_code:    country,
+      status:          v('f-status'),
+      potential_score: parseInt(v('f-potential')) || 0,
+      snapshot_date:   v('f-period') || getCurrentDate(),
+      notes:           v('f-notes'),
+    });
+    loadMercado();
+  }
+  closeModal();
+}
+
+// close modal on backdrop click
+document.getElementById('modal-backdrop').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-backdrop')) closeModal();
+});
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('l-user').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+// populate country filters
+const _countryOpts = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${c}">${n}</option>`).join('');
+document.getElementById('filter-country-c').insertAdjacentHTML('beforeend', _countryOpts);
+document.getElementById('filter-country-p').insertAdjacentHTML('beforeend', _countryOpts);
+
+if (TOKEN) {
+  fetch(API + '/api/auth/me', { headers: { Authorization: 'Bearer ' + TOKEN } })
+    .then(r => r.ok ? r.json() : null)
+    .then(user => { if (user) { USER = user; showApp(); } })
+    .catch(() => {});
+}
+</script>
+</body>
+</html>
