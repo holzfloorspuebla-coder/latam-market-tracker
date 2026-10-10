@@ -15,7 +15,9 @@ app.use('/api/countries',  require('./routes/countries'));
 app.use('/api/clients',    require('./routes/clients'));
 app.use('/api/projects',   require('./routes/projects'));
 app.use('/api/objectives', require('./routes/objectives'));
-app.use('/api/activities', require('./routes/activities'));
+app.use('/api/activities',   require('./routes/activities'));
+app.use('/api/competitors', require('./routes/competitors'));
+app.use('/api/market',      require('./routes/market'));
 
 // ── Audit log (admin only) ────────────────────────────────────────────────
 const { requireAuth, requireRole } = require('./middleware/auth');
