@@ -155,6 +155,35 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
 .badge-prospect{ background: rgba(59,125,216,.15); color: var(--accent); }
 .badge-inactive{ background: rgba(100,116,139,.15); color: var(--muted); }
 
+/* ── Competidores view ─────────────────────────────────────────────────────── */
+.comp-list-item {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: .85rem 1rem; display: flex; align-items: center; gap: .75rem; cursor: pointer;
+  transition: border-color .15s;
+}
+.comp-list-item:hover { border-color: var(--accent); }
+.comp-list-item.selected { border-color: var(--accent); background: rgba(59,125,216,.07); }
+.comp-avatar { width: 38px; height: 38px; border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+.comp-info { flex: 1; min-width: 0; }
+.comp-name { font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.comp-meta { font-size: .7rem; color: var(--muted); margin-top: .15rem; }
+.comp-countries { display: flex; gap: .25rem; flex-wrap: wrap; }
+.cc-flag { font-size: .7rem; padding: .1rem .35rem; border-radius: 4px; background: var(--surface2); border: 1px solid var(--border); color: var(--muted); }
+
+#comp-detail-panel { display: none; }
+#comp-detail-panel.open { display: flex; }
+.comp-detail-inner { flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+.detail-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; }
+.detail-card-title { font-size: .75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: .85rem; display: flex; align-items: center; justify-content: space-between; }
+.sub-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.sub-table th { font-size: .62rem; text-transform: uppercase; color: var(--muted); padding: .3rem .5rem; text-align: left; border-bottom: 1px solid var(--border); }
+.sub-table td { padding: .4rem .5rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.sub-table tr:last-child td { border-bottom: none; }
+.sub-table tr:hover td { background: var(--surface2); }
+.presence-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: .3rem; }
+.btn-xs { font-size: .65rem; padding: .15rem .4rem; border-radius: 4px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; }
+.btn-xs:hover { border-color: var(--danger); color: var(--danger); }
+
 /* ── Clientes view ─────────────────────────────────────────────────────────── */
 .client-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; }
 .client-card {
@@ -433,6 +462,9 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     <div class="nav-item" data-view="view-proyectos" onclick="showView(this)">
       <span class="ni-icon">📐</span>Proyectos
     </div>
+    <div class="nav-item" data-view="view-competidores" onclick="showView(this)">
+      <span class="ni-icon">🏭</span>Competidores
+    </div>
   </div>
 
   <div class="nav-spacer"></div>
@@ -539,43 +571,102 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     <div id="view-mercado" class="view">
       <div class="view-inner">
 
-        <div style="display:flex;align-items:center;justify-content:space-between">
-          <h2 style="font-size:1rem;font-weight:700">Evolución del mercado</h2>
-          <div class="period-bar">
-            <button class="period-btn" onclick="setMktYear(2026,this)">2026</button>
-            <button class="period-btn active" onclick="setMktYear(2027,this)">2027</button>
-            <button class="period-btn" onclick="setMktYear(2028,this)">2028</button>
-            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem" onclick="openModal('country-data')">+ Actualizar país</button>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+          <h2 style="font-size:1rem;font-weight:700">Datos de mercado por país</h2>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <select id="mkt-country-sel" class="layer-select" style="width:150px" onchange="loadMercado()">
+              <option value="">Todos los países</option>
+            </select>
+            <div class="period-bar">
+              <button class="period-btn" onclick="setMktYear(2024,this)">2024</button>
+              <button class="period-btn" onclick="setMktYear(2025,this)">2025</button>
+              <button class="period-btn active" onclick="setMktYear(2026,this)">2026</button>
+            </div>
+            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem" onclick="openModal('market-data')">+ Ingresar dato</button>
           </div>
         </div>
 
-        <!-- Bar chart pipeline vs closed by country -->
+        <!-- KPI tiles summary -->
+        <div class="tiles-row" id="mkt-tiles">
+          <div class="tile tile-accent"><div class="tile-label">Total m²</div><div class="tile-value" id="mkt-total-m2">—</div><div class="tile-sub">todos los países</div></div>
+          <div class="tile tile-success"><div class="tile-label">Total USD</div><div class="tile-value" id="mkt-total-usd">—</div><div class="tile-sub">valor mercado</div></div>
+          <div class="tile tile-warn"><div class="tile-label">Países con datos</div><div class="tile-value" id="mkt-countries-count">—</div><div class="tile-sub">registros año</div></div>
+        </div>
+
+        <!-- Bar chart by category -->
         <div class="card">
-          <div class="card-title">Pipeline vs Cerrado por país</div>
+          <div class="card-title">Volumen m² por categoría de producto</div>
           <div id="mkt-chart-area"></div>
         </div>
 
-        <!-- Country table -->
-        <div class="card">
-          <div class="card-title">Resumen por país</div>
-          <table class="mkt-table" id="mkt-table">
-            <thead>
-              <tr>
-                <th>País</th>
-                <th>Pipeline</th>
-                <th>Cerrado</th>
-                <th>Potencial</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody id="mkt-tbody">
-              <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">Cargando...</td></tr>
-            </tbody>
-          </table>
+        <!-- Table by category per country -->
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:.75rem 1.25rem .5rem;display:flex;align-items:center;justify-content:space-between">
+            <span class="card-title" style="margin:0">Detalle por categoría</span>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="mkt-table" id="mkt-table">
+              <thead>
+                <tr>
+                  <th>País</th>
+                  <th>Categoría</th>
+                  <th style="text-align:right">Vol. m²</th>
+                  <th style="text-align:right">Valor USD</th>
+                  <th>Segmento</th>
+                  <th>Fuente</th>
+                  <th>Año</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="mkt-tbody">
+                <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:2rem">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
       </div>
     </div><!-- /view-mercado -->
+
+    <!-- ════════════════════════════════════════════════════════ COMPETIDORES -->
+    <div id="view-competidores" class="view" style="flex-direction:column;overflow:hidden">
+      <!-- Split: list + detail -->
+      <div style="display:flex;flex:1;overflow:hidden">
+
+        <!-- Left: competitor list -->
+        <div style="width:300px;min-width:300px;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden">
+          <div style="padding:.75rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem">
+            <h2 style="font-size:.88rem;font-weight:700;flex:1">Competidores</h2>
+            <button class="btn-primary" style="font-size:.72rem;padding:.3rem .75rem;flex-shrink:0" onclick="openModal('competitor')">+ Nuevo</button>
+          </div>
+          <div style="overflow-y:auto;flex:1;padding:.75rem;display:flex;flex-direction:column;gap:.5rem" id="comp-list-container">
+            <div class="empty-state"><div class="es-icon">🏭</div><p>Cargando competidores...</p></div>
+          </div>
+        </div>
+
+        <!-- Right: detail -->
+        <div id="comp-detail-panel" style="flex:1;overflow:hidden;flex-direction:column;display:none">
+          <div style="padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;flex-shrink:0">
+            <div style="flex:1">
+              <div id="comp-d-name" style="font-size:1rem;font-weight:700">—</div>
+              <div id="comp-d-meta" style="font-size:.72rem;color:var(--muted)">—</div>
+            </div>
+            <button class="btn-secondary" style="font-size:.72rem;padding:.3rem .7rem" onclick="openModal('competitor-edit')">✏️ Editar</button>
+          </div>
+          <div class="comp-detail-inner" id="comp-detail-inner">
+          </div>
+        </div>
+
+        <!-- Empty detail state -->
+        <div id="comp-empty-detail" style="flex:1;display:flex;align-items:center;justify-content:center">
+          <div class="empty-state">
+            <div class="es-icon">👈</div>
+            <p>Selecciona un competidor para ver su detalle</p>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /view-competidores -->
 
     <!-- ══════════════════════════════════════════════════════════════ CLIENTES -->
     <div id="view-clientes" class="view">
@@ -813,11 +904,12 @@ function showApp() {
 
 // ── Navigation ────────────────────────────────────────────────────────────
 const VIEW_TITLES = {
-  'view-objetivos': 'Objetivos',
-  'view-mercado':   'Mercado',
-  'view-map':       'Mapa regional',
-  'view-clientes':  'Clientes',
-  'view-proyectos': 'Proyectos',
+  'view-objetivos':    'Objetivos',
+  'view-mercado':      'Mercado',
+  'view-map':          'Mapa regional',
+  'view-clientes':     'Clientes',
+  'view-proyectos':    'Proyectos',
+  'view-competidores': 'Competidores',
 };
 
 function showView(navEl) {
@@ -833,9 +925,10 @@ function showView(navEl) {
     initMap();
     mapInitialized = true;
   }
-  if (viewId === 'view-clientes')  loadClientes();
-  if (viewId === 'view-proyectos') loadProyectos();
-  if (viewId === 'view-mercado')   loadMercado();
+  if (viewId === 'view-clientes')     loadClientes();
+  if (viewId === 'view-proyectos')   loadProyectos();
+  if (viewId === 'view-mercado')     loadMercado();
+  if (viewId === 'view-competidores') loadCompetidores();
 }
 
 // ── Global KPIs (topbar) ─────────────────────────────────────────────────
@@ -962,7 +1055,7 @@ function renderObjChart() {
 }
 
 // ════════════════════════════════════════════════════════ MERCADO SECTION ═
-let mktYear = 2027;
+let mktYear = 2026;
 
 function setMktYear(yr, btn) {
   mktYear = yr;
@@ -977,86 +1070,217 @@ const COUNTRY_NAMES_ES = {
   DOM:'Rep. Dominicana', PRI:'Puerto Rico'
 };
 
+const PRODUCT_CATS = ['LVT','SPC','WPC','Wallcovering','WE','CR','LI','VCT','RU'];
+const CAT_COLORS   = ['#3b7dd8','#10b981','#f59e0b','#8b5cf6','#ef4444','#06b6d4','#f97316','#ec4899','#84cc16'];
+
 async function loadMercado() {
-  const countries = ['GTM','HND','SLV','NIC','CRI','PAN','COL','DOM','MEX'];
-  const dateStr = mktYear + '-12';
-  const [projRes, ...dataRows] = await Promise.all([
-    api('GET', `/api/projects?date=${dateStr}`),
-    ...countries.map(c => api('GET', `/api/countries/${c}/data?date=${dateStr}`))
-  ]);
+  const country = (document.getElementById('mkt-country-sel') || {}).value || '';
+  const url = `/api/market?year=${mktYear}` + (country ? `&country=${country}` : '');
+  const rows = await api('GET', url);
+  if (!rows) return;
 
-  const stats = countries.map((c, i) => {
-    const d = dataRows[i] || {};
-    const projs = (projRes || []).filter(p => p.country_code === c);
-    const closed   = projs.filter(p => p.phase === 'won' || p.phase === 'mature').length;
-    const pipeline = projs.filter(p => p.phase === 'pending' || p.phase === 'contacted').length;
-    return { code: c, name: COUNTRY_NAMES_ES[c] || c, pipeline, closed, potential: d.potential_score || 0, status: d.status || 'prospect' };
-  });
+  // KPI tiles
+  const totalM2  = rows.reduce((a,r) => a + (Number(r.volume_m2) || 0), 0);
+  const totalUSD = rows.reduce((a,r) => a + (Number(r.value_usd) || 0), 0);
+  const countries = new Set(rows.map(r => r.country_code)).size;
+  const fmtM2  = n => n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : n.toFixed(0);
+  const fmtUSD = n => n >= 1e6 ? '$'+(n/1e6).toFixed(2)+'M' : n >= 1e3 ? '$'+(n/1e3).toFixed(1)+'K' : '$'+n.toFixed(0);
+  document.getElementById('mkt-total-m2').textContent     = fmtM2(totalM2) + ' m²';
+  document.getElementById('mkt-total-usd').textContent    = fmtUSD(totalUSD);
+  document.getElementById('mkt-countries-count').textContent = countries;
 
-  renderMktChart(stats);
-  renderMktTable(stats);
+  renderMktCatChart(rows);
+  renderMktTable(rows, fmtM2, fmtUSD);
 }
 
-function renderMktChart(stats) {
+function renderMktCatChart(rows) {
   const el = document.getElementById('mkt-chart-area');
   el.innerHTML = '';
+  // Agrupar por categoría
+  const catTotals = {};
+  rows.forEach(r => {
+    const cat = r.product_category;
+    if (!catTotals[cat]) catTotals[cat] = 0;
+    catTotals[cat] += Number(r.volume_m2) || 0;
+  });
+  const data = Object.entries(catTotals).sort((a,b) => b[1]-a[1]);
+  if (!data.length) { el.innerHTML = '<div style="color:var(--muted);font-size:.8rem;text-align:center;padding:3rem">Sin datos para el año seleccionado</div>'; return; }
+
   const W = el.clientWidth || 600, H = 210;
-  const margin = { top: 15, right: 20, bottom: 50, left: 40 };
+  const margin = { top: 15, right: 20, bottom: 40, left: 70 };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
+  const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('preserveAspectRatio', 'xMidYMid meet');
+  const g   = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
 
-  const svg = d3.select(el).append('svg')
-    .attr('viewBox', `0 0 ${W} ${H}`)
-    .attr('preserveAspectRatio', 'xMidYMid meet');
-  const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+  const x  = d3.scaleLinear().domain([0, d3.max(data, d=>d[1]) || 1]).range([0, w]);
+  const y  = d3.scaleBand().domain(data.map(d=>d[0])).range([0, h]).padding(.3);
 
-  const keys = ['pipeline', 'closed'];
-  const x0 = d3.scaleBand().domain(stats.map(d => d.code)).range([0, w]).padding(.25);
-  const x1 = d3.scaleBand().domain(keys).range([0, x0.bandwidth()]).padding(.1);
-  const maxY = d3.max(stats, d => Math.max(d.pipeline, d.closed)) || 5;
-  const y = d3.scaleLinear().domain([0, maxY + 1]).range([h, 0]);
-  const colors = { pipeline: '#3b7dd8', closed: '#10b981' };
+  g.append('g').call(d3.axisLeft(y)).selectAll('text').attr('fill','#e2e8f0').attr('font-size',11);
+  g.append('g').attr('transform',`translate(0,${h})`).call(d3.axisBottom(x).ticks(4).tickFormat(v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v)).selectAll('text').attr('fill','#64748b').attr('font-size',9);
+  g.selectAll('.domain,.tick line').attr('stroke','#2a3048');
 
-  g.append('g').attr('transform', `translate(0,${h})`)
-    .call(d3.axisBottom(x0).tickFormat(c => (COUNTRY_NAMES_ES[c] || c).slice(0,6)))
-    .selectAll('text').attr('fill', '#64748b').attr('font-size', 9)
-    .attr('transform', 'rotate(-30)').attr('text-anchor', 'end');
-  g.append('g').call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('d')))
-    .selectAll('text').attr('fill', '#64748b').attr('font-size', 10);
-  g.selectAll('.domain, .tick line').attr('stroke', '#2a3048');
+  g.selectAll('.bar').data(data).enter().append('rect')
+    .attr('y', d=>y(d[0])).attr('height', y.bandwidth())
+    .attr('x', 0).attr('width', d=>x(d[1])).attr('rx', 3)
+    .attr('fill', (d,i) => CAT_COLORS[PRODUCT_CATS.indexOf(d[0]) % CAT_COLORS.length] || '#3b7dd8');
 
-  const countryG = g.selectAll('.cg').data(stats).enter().append('g')
-    .attr('transform', d => `translate(${x0(d.code)},0)`);
-
-  keys.forEach(k => {
-    countryG.append('rect')
-      .attr('x', x1(k)).attr('y', d => y(d[k])).attr('width', x1.bandwidth())
-      .attr('height', d => h - y(d[k])).attr('fill', colors[k]).attr('rx', 2);
-  });
-
-  // legend
-  const leg = svg.append('g').attr('transform', `translate(${margin.left},${H - 12})`);
-  [['pipeline','#3b7dd8','Pipeline'],['closed','#10b981','Cerrado']].forEach(([k,c,l], i) => {
-    const gx = i * 100;
-    leg.append('rect').attr('x', gx).attr('y', 0).attr('width', 10).attr('height', 10).attr('fill', c).attr('rx', 2);
-    leg.append('text').attr('x', gx + 14).attr('y', 9).attr('font-size', 10).attr('fill', '#64748b').text(l);
-  });
+  g.selectAll('.bar-label').data(data).enter().append('text')
+    .attr('y', d=>y(d[0])+y.bandwidth()/2+4).attr('x', d=>x(d[1])+5)
+    .attr('font-size',9).attr('fill','#94a3b8')
+    .text(d => d[1]>=1e6?(d[1]/1e6).toFixed(1)+'M':d[1]>=1e3?(d[1]/1e3).toFixed(1)+'K':d[1].toFixed(0));
 }
 
-function renderMktTable(stats) {
+function renderMktTable(rows, fmtM2, fmtUSD) {
   const tbody = document.getElementById('mkt-tbody');
-  if (!stats.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1rem">Sin datos</td></tr>'; return; }
-  tbody.innerHTML = stats.map(s => {
-    const pct = s.potential ? Math.min(100, s.potential) : 0;
-    const statusClass = s.status === 'active' ? 'badge-active' : s.status === 'inactive' ? 'badge-inactive' : 'badge-prospect';
-    const statusLabel = s.status === 'active' ? 'Activo' : s.status === 'inactive' ? 'Inactivo' : 'Prospecto';
-    return `<tr>
-      <td><strong>${s.name}</strong></td>
-      <td>${s.pipeline}</td>
-      <td>${s.closed}</td>
-      <td><div style="display:flex;align-items:center;gap:.4rem"><div class="progress-wrap" style="flex:1;min-width:50px"><div class="progress-bar" style="width:${pct}%;background:var(--accent)"></div></div><span style="font-size:.68rem;color:var(--muted)">${pct}%</span></div></td>
-      <td><span class="status-badge ${statusClass}">${statusLabel}</span></td>
-    </tr>`;
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:2rem">Sin datos para los filtros seleccionados. Usa "+ Ingresar dato" para agregar.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `<tr>
+    <td><strong>${COUNTRY_NAMES_ES[r.country_code]||r.country_code}</strong></td>
+    <td><span style="font-size:.72rem;font-weight:600;padding:.15rem .45rem;border-radius:4px;background:var(--surface2)">${r.product_category}</span></td>
+    <td style="text-align:right">${r.volume_m2 ? fmtM2(Number(r.volume_m2)) : '—'}</td>
+    <td style="text-align:right">${r.value_usd  ? fmtUSD(Number(r.value_usd))  : '—'}</td>
+    <td style="color:var(--muted);font-size:.72rem">${r.segment||'—'}</td>
+    <td style="color:var(--muted);font-size:.72rem">${r.source||'—'}</td>
+    <td>${r.year}</td>
+    <td><button class="btn-xs" onclick="deleteMktRow(${r.id})">🗑</button></td>
+  </tr>`).join('');
+}
+
+async function deleteMktRow(id) {
+  if (!confirm('¿Eliminar este registro?')) return;
+  await api('DELETE', `/api/market/${id}`);
+  loadMercado();
+}
+
+// ═══════════════════════════════════════════════ COMPETIDORES SECTION ═════
+let compData      = [];
+let selectedCompId = null;
+
+async function loadCompetidores() {
+  const rows = await api('GET', '/api/competitors');
+  compData = rows || [];
+  renderCompList(compData);
+}
+
+function renderCompList(list) {
+  const el = document.getElementById('comp-list-container');
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state"><div class="es-icon">🏭</div><p>No hay competidores registrados.</p><button class="btn-primary" onclick="openModal('competitor')">Agregar competidor</button></div>`;
+    return;
+  }
+  el.innerHTML = list.map(c => {
+    const presence  = (c.presence || []);
+    const countries = presence.map(p => `<span class="cc-flag">${p.country_code}</span>`).join('');
+    return `<div class="comp-list-item${selectedCompId===c.id?' selected':''}" onclick="selectCompetidor(${c.id})">
+      <div class="comp-avatar">🏭</div>
+      <div class="comp-info">
+        <div class="comp-name">${c.name}</div>
+        <div class="comp-meta">${c.category||'—'} · ${c.origin||'—'} ${c.active===false?'· <span style="color:var(--muted)">Inactivo</span>':''}</div>
+        <div class="comp-countries" style="margin-top:.3rem">${countries||'<span style="font-size:.65rem;color:var(--muted)">Sin presencia registrada</span>'}</div>
+      </div>
+    </div>`;
   }).join('');
+}
+
+async function selectCompetidor(id) {
+  selectedCompId = id;
+  renderCompList(compData); // re-render para marcar selected
+  const comp = await api('GET', `/api/competitors/${id}`);
+  if (!comp) return;
+  document.getElementById('comp-d-name').textContent = comp.name;
+  document.getElementById('comp-d-meta').textContent = [comp.category, comp.origin, comp.website].filter(Boolean).join(' · ');
+  document.getElementById('comp-detail-panel').style.display = 'flex';
+  document.getElementById('comp-empty-detail').style.display = 'none';
+  renderCompDetail(comp);
+}
+
+function renderCompDetail(comp) {
+  const el = document.getElementById('comp-detail-inner');
+
+  // Presencia por país
+  const presRows = (comp.presence||[]).map(p => `<tr>
+    <td>${COUNTRY_NAMES_ES[p.country_code]||p.country_code}</td>
+    <td>${p.presence_type||'—'}</td>
+    <td style="font-size:.7rem">${[p.direct_presence&&'Directa',p.through_dealers&&'Dealers',p.stock_in_country&&'Stock'].filter(Boolean).join(', ')||'—'}</td>
+    <td>${p.market_share!=null?p.market_share+'%':'—'}</td>
+    <td><button class="btn-xs" onclick="openModal('comp-presence',${comp.id},'${p.country_code}')">✏️</button></td>
+  </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);font-size:.75rem;padding:.5rem">Sin presencia registrada</td></tr>';
+
+  // Productos
+  const prodRows = (comp.products||[]).map(p => `<tr>
+    <td><strong>${p.product_category}</strong></td>
+    <td>${p.brand_name||'—'}</td>
+    <td style="text-align:right">${p.price_usd_min!=null?'$'+p.price_usd_min:'—'}</td>
+    <td style="text-align:right">${p.price_usd_max!=null?'$'+p.price_usd_max:'—'}</td>
+    <td><button class="btn-xs" onclick="deleteCompProduct(${comp.id},${p.id})">🗑</button></td>
+  </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted);font-size:.75rem;padding:.5rem">Sin productos registrados</td></tr>';
+
+  // Proyectos ganados
+  const projRows = (comp.projects||[]).map(p => `<tr>
+    <td>${p.project_name||'—'}</td>
+    <td>${COUNTRY_NAMES_ES[p.country_code]||p.country_code||'—'}</td>
+    <td>${p.client_name||'—'}</td>
+    <td>${p.product_category||'—'}</td>
+    <td style="text-align:right">${p.value_usd?'$'+Number(p.value_usd).toLocaleString():'—'}</td>
+    <td>${p.year||'—'}</td>
+    <td><button class="btn-xs" onclick="deleteCompProject(${comp.id},${p.id})">🗑</button></td>
+  </tr>`).join('') || '<tr><td colspan="7" style="color:var(--muted);font-size:.75rem;padding:.5rem">Sin proyectos registrados</td></tr>';
+
+  el.innerHTML = `
+    <div class="detail-card">
+      <div class="detail-card-title">
+        Presencia por país
+        <button class="btn-primary" style="font-size:.65rem;padding:.2rem .55rem" onclick="openModal('comp-presence',${comp.id})">+ País</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="sub-table">
+          <thead><tr><th>País</th><th>Tipo</th><th>Modalidad</th><th>Share</th><th></th></tr></thead>
+          <tbody>${presRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <div class="detail-card-title">
+        Productos / Categorías
+        <button class="btn-primary" style="font-size:.65rem;padding:.2rem .55rem" onclick="openModal('comp-product',${comp.id})">+ Producto</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="sub-table">
+          <thead><tr><th>Categoría</th><th>Marca</th><th>Min USD</th><th>Max USD</th><th></th></tr></thead>
+          <tbody>${prodRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="detail-card">
+      <div class="detail-card-title">
+        Proyectos ganados
+        <button class="btn-primary" style="font-size:.65rem;padding:.2rem .55rem" onclick="openModal('comp-project',${comp.id})">+ Proyecto</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="sub-table">
+          <thead><tr><th>Proyecto</th><th>País</th><th>Cliente</th><th>Cat.</th><th>USD</th><th>Año</th><th></th></tr></thead>
+          <tbody>${projRows}</tbody>
+        </table>
+      </div>
+    </div>
+    ${comp.notes ? `<div class="detail-card"><div class="detail-card-title">Notas</div><p style="font-size:.78rem;color:var(--muted)">${comp.notes}</p></div>` : ''}
+  `;
+}
+
+async function deleteCompProduct(compId, prodId) {
+  if (!confirm('¿Eliminar este producto?')) return;
+  await api('DELETE', `/api/competitors/${compId}/products/${prodId}`);
+  selectCompetidor(compId);
+}
+
+async function deleteCompProject(compId, projId) {
+  if (!confirm('¿Eliminar este proyecto?')) return;
+  await api('DELETE', `/api/competitors/${compId}/projects/${projId}`);
+  selectCompetidor(compId);
 }
 
 // ══════════════════════════════════════════════════════ CLIENTES SECTION ═
@@ -1498,16 +1722,107 @@ function updateLegend() {
 }
 
 // ═══════════════════════════════════════════════════════ DATA ENTRY MODALS ═
-let modalType = null;
+let modalType    = null;
+let modalCtx     = {};   // contexto extra (competitorId, country, etc.)
 
-function openModal(type) {
+function openModal(type, ctxA, ctxB) {
   modalType = type;
+  modalCtx  = { a: ctxA, b: ctxB };
   const modal = document.getElementById('modal-backdrop');
   const title = document.getElementById('modal-title');
   const body  = document.getElementById('modal-body');
   const countryOptions = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${c}">${n}</option>`).join('');
+  const catOptions = PRODUCT_CATS.map(c => `<option value="${c}">${c}</option>`).join('');
 
   const forms = {
+    'market-data': {
+      t: 'Ingresar dato de mercado',
+      h: `<div class="form-grid2">
+        <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+        <div class="form-row"><label>Año</label><select id="f-year"><option>2022</option><option>2023</option><option>2024</option><option selected>2026</option></select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Categoría</label><select id="f-cat">${catOptions}</select></div>
+        <div class="form-row"><label>Segmento (opcional)</label><input id="f-segment" type="text" placeholder="ej. Residencial"></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Volumen m²</label><input id="f-m2" type="number" placeholder="0"></div>
+        <div class="form-row"><label>Valor USD</label><input id="f-usd" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row"><label>Fuente</label><input id="f-source" type="text" placeholder="ej. FLOR LATAM 2025"></div>
+      <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
+    },
+    competitor: {
+      t: 'Nuevo competidor',
+      h: `<div class="form-row"><label>Nombre</label><input id="f-name" type="text"></div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Categoría</label><select id="f-category"><option value="">—</option><option>Piso LVT</option><option>Piso Laminado</option><option>Porcelanato</option><option>Alfombra</option><option>Vinílico Homogéneo</option><option>Múltiple</option></select></div>
+        <div class="form-row"><label>Origen</label><input id="f-origin" type="text" placeholder="ej. China, USA"></div>
+      </div>
+      <div class="form-row"><label>Sitio web</label><input id="f-website" type="url" placeholder="https://..."></div>
+      <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
+    },
+    'competitor-edit': {
+      t: 'Editar competidor',
+      h: (() => {
+        const c = compData.find(x=>x.id===selectedCompId) || {};
+        return `<div class="form-row"><label>Nombre</label><input id="f-name" type="text" value="${c.name||''}"></div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Categoría</label><input id="f-category" type="text" value="${c.category||''}"></div>
+          <div class="form-row"><label>Origen</label><input id="f-origin" type="text" value="${c.origin||''}"></div>
+        </div>
+        <div class="form-row"><label>Sitio web</label><input id="f-website" type="url" value="${c.website||''}"></div>
+        <div class="form-row"><label>Activo</label><select id="f-active"><option value="true"${c.active!==false?' selected':''}>Sí</option><option value="false"${c.active===false?' selected':''}>No</option></select></div>
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${c.notes||''}</textarea></div>`;
+      })()
+    },
+    'comp-presence': {
+      t: 'Presencia en país',
+      h: `<div class="form-grid2">
+        <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+        <div class="form-row"><label>Tipo presencia</label><select id="f-ptype"><option value="">—</option><option value="Importador">Importador</option><option value="Distribuidor">Distribuidor</option><option value="Dealer">Dealer</option><option value="Retail">Retail</option><option value="Proyecto">Solo proyectos</option></select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Presencia directa</label><select id="f-direct"><option value="false">No</option><option value="true">Sí</option></select></div>
+        <div class="form-row"><label>A través de dealers</label><select id="f-dealers"><option value="false">No</option><option value="true">Sí</option></select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Stock en país</label><select id="f-stock"><option value="false">No</option><option value="true">Sí</option></select></div>
+        <div class="form-row"><label>Market share %</label><input id="f-share" type="number" min="0" max="100" placeholder="0"></div>
+      </div>
+      <div class="form-row"><label>Clientes conocidos</label><textarea id="f-clients" rows="2" placeholder="Nombres separados por coma"></textarea></div>`
+    },
+    'comp-product': {
+      t: 'Agregar producto / categoría',
+      h: `<div class="form-grid2">
+        <div class="form-row"><label>Categoría</label><select id="f-cat">${catOptions}</select></div>
+        <div class="form-row"><label>Marca / nombre</label><input id="f-brand" type="text"></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Precio mín USD/m²</label><input id="f-pmin" type="number" placeholder="0"></div>
+        <div class="form-row"><label>Precio máx USD/m²</label><input id="f-pmax" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
+    },
+    'comp-project': {
+      t: 'Proyecto ganado por competidor',
+      h: `<div class="form-grid2">
+        <div class="form-row"><label>Nombre proyecto</label><input id="f-pname" type="text"></div>
+        <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Cliente</label><input id="f-client" type="text"></div>
+        <div class="form-row"><label>Categoría producto</label><select id="f-cat">${catOptions}</select></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Valor USD</label><input id="f-value" type="number" placeholder="0"></div>
+        <div class="form-row"><label>Área m²</label><input id="f-area" type="number" placeholder="0"></div>
+      </div>
+      <div class="form-grid2">
+        <div class="form-row"><label>Año</label><input id="f-year" type="number" value="${new Date().getFullYear()}"></div>
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="1"></textarea></div>
+      </div>`
+    },
     sales: {
       t: 'Registrar ventas',
       h: `<div class="form-grid2">
@@ -1590,6 +1905,97 @@ async function saveModal() {
   const g = id => document.getElementById(id);
   const v = id => { const el = g(id); return el ? el.value : ''; };
 
+  if (modalType === 'market-data') {
+    await api('POST', '/api/market', {
+      country_code:     v('f-country'),
+      product_category: v('f-cat'),
+      year:             parseInt(v('f-year')),
+      volume_m2:        parseFloat(v('f-m2'))  || null,
+      value_usd:        parseFloat(v('f-usd')) || null,
+      segment:          v('f-segment') || null,
+      source:           v('f-source')  || null,
+      notes:            v('f-notes')   || null,
+    });
+    closeModal();
+    loadMercado();
+    return;
+  }
+
+  if (modalType === 'competitor') {
+    const res = await api('POST', '/api/competitors', {
+      name:     v('f-name'),
+      category: v('f-category') || null,
+      origin:   v('f-origin')   || null,
+      website:  v('f-website')  || null,
+      notes:    v('f-notes')    || null,
+    });
+    closeModal();
+    loadCompetidores();
+    return;
+  }
+
+  if (modalType === 'competitor-edit') {
+    await api('PUT', `/api/competitors/${selectedCompId}`, {
+      name:     v('f-name'),
+      category: v('f-category') || null,
+      origin:   v('f-origin')   || null,
+      website:  v('f-website')  || null,
+      active:   v('f-active') !== 'false',
+      notes:    v('f-notes')    || null,
+    });
+    closeModal();
+    loadCompetidores();
+    selectCompetidor(selectedCompId);
+    return;
+  }
+
+  if (modalType === 'comp-presence') {
+    const compId  = modalCtx.a;
+    const country = v('f-country');
+    await api('PUT', `/api/competitors/${compId}/presence/${country}`, {
+      presence_type:   v('f-ptype')   || null,
+      direct_presence: v('f-direct')  === 'true',
+      through_dealers: v('f-dealers') === 'true',
+      stock_in_country:v('f-stock')   === 'true',
+      market_share:    parseFloat(v('f-share')) || null,
+      known_clients:   v('f-clients') || null,
+    });
+    closeModal();
+    selectCompetidor(compId);
+    return;
+  }
+
+  if (modalType === 'comp-product') {
+    const compId = modalCtx.a;
+    await api('POST', `/api/competitors/${compId}/products`, {
+      product_category: v('f-cat'),
+      brand_name:       v('f-brand')  || null,
+      price_usd_min:    parseFloat(v('f-pmin')) || null,
+      price_usd_max:    parseFloat(v('f-pmax')) || null,
+      notes:            v('f-notes')  || null,
+    });
+    closeModal();
+    selectCompetidor(compId);
+    return;
+  }
+
+  if (modalType === 'comp-project') {
+    const compId = modalCtx.a;
+    await api('POST', `/api/competitors/${compId}/projects`, {
+      project_name:     v('f-pname')  || null,
+      country_code:     v('f-country')|| null,
+      client_name:      v('f-client') || null,
+      product_category: v('f-cat')    || null,
+      value_usd:        parseFloat(v('f-value'))|| null,
+      area_m2:          parseFloat(v('f-area')) || null,
+      year:             parseInt(v('f-year'))   || null,
+      notes:            v('f-notes')  || null,
+    });
+    closeModal();
+    selectCompetidor(compId);
+    return;
+  }
+
   if (modalType === 'sales') {
     await api('POST', '/api/objectives/sales', {
       snapshot_date: `${v('f-year')}-${String(v('f-month')).padStart(2,'0')}`,
@@ -1647,6 +2053,7 @@ document.getElementById('l-user').addEventListener('keydown', e => { if(e.key===
 const _countryOpts = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${c}">${n}</option>`).join('');
 document.getElementById('filter-country-c').insertAdjacentHTML('beforeend', _countryOpts);
 document.getElementById('filter-country-p').insertAdjacentHTML('beforeend', _countryOpts);
+document.getElementById('mkt-country-sel').insertAdjacentHTML('beforeend', _countryOpts);
 
 if (TOKEN) {
   fetch(API + '/api/auth/me', { headers: { Authorization: 'Bearer ' + TOKEN } })
