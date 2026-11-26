@@ -1,7 +1,7 @@
 // routes/projects.js
 const router = require('express').Router();
 const db     = require('../db');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 async function audit(userId, action, entity, entityId, payload) {
   await db.q(
@@ -116,7 +116,7 @@ router.get('/:id/history', requireAuth, async (req, res) => {
 });
 
 // POST /api/projects
-router.post('/', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { name, country_code, client_id, description, value_usd, start_date, phase, snapshot_date } = req.body;
     const row = await db.q1(
@@ -136,7 +136,7 @@ router.post('/', requireAuth, requireRole('admin','editor'), async (req, res) =>
 });
 
 // PUT /api/projects/:id
-router.put('/:id', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.put('/:id', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { name, country_code, client_id, description, value_usd, start_date } = req.body;
     await db.q(
@@ -150,7 +150,7 @@ router.put('/:id', requireAuth, requireRole('admin','editor'), async (req, res) 
 });
 
 // POST /api/projects/:id/snapshot
-router.post('/:id/snapshot', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/:id/snapshot', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { snapshot_date, phase, notes } = req.body;
     const date = snapshot_date || new Date().toISOString().slice(0,7);
@@ -165,7 +165,7 @@ router.post('/:id/snapshot', requireAuth, requireRole('admin','editor'), async (
 });
 
 // DELETE /api/projects/:id
-router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
+router.delete('/:id', requireAuth('admin'), async (req, res) => {
   await db.q('DELETE FROM project_snapshots WHERE project_id=$1', [+req.params.id]);
   await db.q('DELETE FROM projects WHERE id=$1', [+req.params.id]);
   await audit(req.user.id, 'DELETE', 'projects', +req.params.id, {});

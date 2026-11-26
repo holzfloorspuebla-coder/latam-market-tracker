@@ -1,7 +1,7 @@
 // routes/competitors.js
 const router = require('express').Router();
 const db     = require('../db');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 async function audit(userId, action, entity, entityId, payload) {
   await db.q(
@@ -61,7 +61,7 @@ router.get('/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/competitors
-router.post('/', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { name, website, category, origin, notes } = req.body;
     const row = await db.q1(
@@ -75,7 +75,7 @@ router.post('/', requireAuth, requireRole('admin','editor'), async (req, res) =>
 });
 
 // PUT /api/competitors/:id
-router.put('/:id', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.put('/:id', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { name, website, category, origin, notes, active } = req.body;
     await db.q(
@@ -89,7 +89,7 @@ router.put('/:id', requireAuth, requireRole('admin','editor'), async (req, res) 
 });
 
 // DELETE /api/competitors/:id
-router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
+router.delete('/:id', requireAuth('admin'), async (req, res) => {
   try {
     await db.q('DELETE FROM competitors WHERE id = $1', [+req.params.id]);
     await audit(req.user.id, 'DELETE', 'competitors', +req.params.id, {});
@@ -100,7 +100,7 @@ router.delete('/:id', requireAuth, requireRole('admin'), async (req, res) => {
 // ── Presencia ─────────────────────────────────────────────────
 
 // PUT /api/competitors/:id/presence/:country
-router.put('/:id/presence/:country', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.put('/:id/presence/:country', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { presence_type, direct_presence, through_dealers, stock_in_country, market_share, known_clients, notes, snapshot_date } = req.body;
     const date = snapshot_date || new Date().toISOString().slice(0,7);
@@ -129,7 +129,7 @@ router.put('/:id/presence/:country', requireAuth, requireRole('admin','editor'),
 // ── Productos ─────────────────────────────────────────────────
 
 // POST /api/competitors/:id/products
-router.post('/:id/products', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/:id/products', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { product_category, brand_name, price_usd_min, price_usd_max, notes } = req.body;
     const row = await db.q1(
@@ -142,7 +142,7 @@ router.post('/:id/products', requireAuth, requireRole('admin','editor'), async (
 });
 
 // PUT /api/competitors/:id/products/:pid
-router.put('/:id/products/:pid', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.put('/:id/products/:pid', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { product_category, brand_name, price_usd_min, price_usd_max, notes } = req.body;
     await db.q(
@@ -156,7 +156,7 @@ router.put('/:id/products/:pid', requireAuth, requireRole('admin','editor'), asy
 });
 
 // DELETE /api/competitors/:id/products/:pid
-router.delete('/:id/products/:pid', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.delete('/:id/products/:pid', requireAuth('admin','editor'), async (req, res) => {
   try {
     await db.q('DELETE FROM competitor_products WHERE id=$1 AND competitor_id=$2', [+req.params.pid, +req.params.id]);
     res.json({ ok: true });
@@ -166,7 +166,7 @@ router.delete('/:id/products/:pid', requireAuth, requireRole('admin','editor'), 
 // ── Proyectos ganados ─────────────────────────────────────────
 
 // POST /api/competitors/:id/projects
-router.post('/:id/projects', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/:id/projects', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { country_code, client_name, project_name, product_category, value_usd, area_m2, year, notes } = req.body;
     const row = await db.q1(
@@ -181,7 +181,7 @@ router.post('/:id/projects', requireAuth, requireRole('admin','editor'), async (
 });
 
 // DELETE /api/competitors/:id/projects/:pid
-router.delete('/:id/projects/:pid', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.delete('/:id/projects/:pid', requireAuth('admin','editor'), async (req, res) => {
   try {
     await db.q('DELETE FROM competitor_projects WHERE id=$1 AND competitor_id=$2', [+req.params.pid, +req.params.id]);
     res.json({ ok: true });

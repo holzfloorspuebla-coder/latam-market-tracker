@@ -1,7 +1,7 @@
 // routes/countries.js
 const router = require('express').Router();
 const db     = require('../db');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 async function audit(userId, action, entity, entityId, payload) {
   await db.q(
@@ -38,7 +38,7 @@ router.get('/:code/data/history', requireAuth, async (req, res) => {
 });
 
 // POST /api/countries/:code/data
-router.post('/:code/data', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/:code/data', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { code } = req.params;
     const { snapshot_date, population, gdp_usd, notes } = req.body;
@@ -75,7 +75,7 @@ router.get('/:code/segments/history', requireAuth, async (req, res) => {
   ));
 });
 
-router.post('/:code/segments', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/:code/segments', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { code } = req.params;
     const { snapshot_date, industry, home, retail, hospitality, data_center, health, notes } = req.body;
@@ -98,7 +98,7 @@ router.get('/competitors/all', requireAuth, async (req, res) => {
   res.json(await db.q('SELECT * FROM competitors ORDER BY name'));
 });
 
-router.post('/competitors/all', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/competitors/all', requireAuth('admin','editor'), async (req, res) => {
   const row = await db.q1(
     'INSERT INTO competitors (name,notes) VALUES ($1,$2) RETURNING id',
     [req.body.name, req.body.notes || null]
@@ -138,7 +138,7 @@ router.get('/:code/competitors/history', requireAuth, async (req, res) => {
   res.json(rows);
 });
 
-router.post('/:code/competitors', requireAuth, requireRole('admin','editor'), async (req, res) => {
+router.post('/:code/competitors', requireAuth('admin','editor'), async (req, res) => {
   try {
     const { code } = req.params;
     const { competitor_id, snapshot_date, direct_presence, seller_factory, through_dealers, stock_in_country, notes } = req.body;

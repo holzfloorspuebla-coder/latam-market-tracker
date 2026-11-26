@@ -2,7 +2,7 @@
 const express = require('express');
 const router  = express.Router();
 const db      = require('../db');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 // Todos los endpoints requieren auth
 router.use(requireAuth);
@@ -44,7 +44,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // ── POST /api/crm ─────────────────────────────────────────────────────────────
-router.post('/', requireRole('editor'), async (req, res) => {
+router.post('/'('editor'), async (req, res) => {
   try {
     const f = req.body;
     const row = await db.q1(
@@ -67,7 +67,7 @@ router.post('/', requireRole('editor'), async (req, res) => {
 });
 
 // ── PUT /api/crm/:id ──────────────────────────────────────────────────────────
-router.put('/:id', requireRole('editor'), async (req, res) => {
+router.put('/:id'('editor'), async (req, res) => {
   try {
     const f = req.body;
     const row = await db.q1(
@@ -92,7 +92,7 @@ router.put('/:id', requireRole('editor'), async (req, res) => {
 });
 
 // ── DELETE /api/crm/:id ───────────────────────────────────────────────────────
-router.delete('/:id', requireRole('admin'), async (req, res) => {
+router.delete('/:id'('admin'), async (req, res) => {
   try {
     await db.q('DELETE FROM top_customers WHERE id=$1', [req.params.id]);
     res.json({ ok: true });
