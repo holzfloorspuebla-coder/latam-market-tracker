@@ -18,6 +18,7 @@ app.use('/api/objectives', require('./routes/objectives'));
 app.use('/api/activities',   require('./routes/activities'));
 app.use('/api/competitors', require('./routes/competitors'));
 app.use('/api/market',      require('./routes/market'));
+app.use('/api/crm',         require('./routes/crm'));
 
 // ── Audit log (admin only) ────────────────────────────────────────────────
 const { requireAuth, requireRole } = require('./middleware/auth');
