@@ -191,10 +191,18 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
 .data-table tr:hover td { background:var(--surface2); }
 .data-table tr.crm-selected td { background:rgba(59,125,216,.08); }
 .crm-detail-row { display:flex;flex-direction:column;gap:.15rem; }
-.crm-detail-label { font-size:.6rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted); }
-.crm-detail-value { font-size:.8rem;color:var(--text); }
-.crm-detail-card { background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.85rem 1rem; }
-.crm-detail-card-title { font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700;margin-bottom:.65rem; }
+.crm-detail-label { font-size:.6rem;text-transform:uppercase;letter-spacing:.07em;color:#888; }
+.crm-detail-value { font-size:.8rem;color:#1a1a2e; }
+.crm-detail-card { background:#fff;border:1px solid #dde1e8;border-radius:8px;padding:.85rem 1rem; }
+.crm-detail-card-title { font-size:.62rem;text-transform:uppercase;letter-spacing:.07em;color:#888;font-weight:700;margin-bottom:.65rem; }
+.crm-light-table { border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.07); }
+.crm-light-table th { font-size:.62rem;text-transform:uppercase;color:#888;padding:.6rem .8rem;border-bottom:2px solid #eaecf0;text-align:left;white-space:nowrap; }
+.crm-light-table td { padding:.55rem .8rem;border-bottom:1px solid #f0f2f5;color:#1a1a2e; }
+.crm-light-table tr:last-child td { border-bottom:none; }
+.crm-light-table tr:hover td { background:#f5f8ff;cursor:pointer; }
+.crm-light-table tr.crm-selected td { background:#ebf0fb; }
+.crm-contact-chip { display:inline-block;background:#e8f0fd;color:#3b7dd8;border-radius:12px;padding:.1rem .5rem;font-size:.65rem;font-weight:600; }
+.crm-empty { text-align:center;color:#aaa;padding:2rem;font-size:.8rem; }
 
 /* ── Clientes view ─────────────────────────────────────────────────────────── */
 .client-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: .75rem; }
@@ -863,52 +871,83 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     </div><!-- /view-map -->
 
     <!-- ═══════════════════════════════════════════════════════════════════ CRM -->
-    <div id="view-crm" class="view" style="flex-direction:column;overflow:hidden">
+    <div id="view-crm" class="view" style="flex-direction:column;overflow:hidden;background:#f5f6f8">
 
-      <!-- Header bar -->
-      <div style="padding:.75rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;flex-shrink:0">
-        <input id="crm-search" type="text" placeholder="🔍  Buscar empresa, contacto, marca…"
-          style="flex:1;padding:.45rem .75rem;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:.8rem"
+      <!-- CRM header -->
+      <div style="padding:.75rem 1.25rem;border-bottom:1px solid #dde1e8;background:#fff;display:flex;align-items:center;gap:.75rem;flex-shrink:0">
+        <!-- Tabs -->
+        <div style="display:flex;border:1px solid #dde1e8;border-radius:8px;overflow:hidden">
+          <button id="crm-tab-companies" onclick="switchCRMTab('companies')"
+            style="padding:.35rem .9rem;font-size:.78rem;border:none;cursor:pointer;background:#3b7dd8;color:#fff;font-weight:600">🏢 Empresas</button>
+          <button id="crm-tab-contacts" onclick="switchCRMTab('contacts')"
+            style="padding:.35rem .9rem;font-size:.78rem;border:none;cursor:pointer;background:#fff;color:#555">👤 Contactos</button>
+        </div>
+        <input id="crm-search" type="text" placeholder="🔍  Buscar…"
+          style="flex:1;padding:.4rem .75rem;border-radius:7px;border:1px solid #dde1e8;background:#f9fafb;color:#1a1a2e;font-size:.8rem"
           oninput="filterCRM()">
-        <select id="crm-country-sel" class="layer-select" style="width:155px" onchange="filterCRM()">
+        <select id="crm-country-sel" style="padding:.4rem .6rem;border-radius:7px;border:1px solid #dde1e8;background:#f9fafb;color:#1a1a2e;font-size:.78rem;width:150px" onchange="filterCRM()">
           <option value="">Todos los países</option>
         </select>
-        <button class="btn-primary" style="font-size:.75rem;padding:.4rem .9rem;white-space:nowrap" onclick="openModal('crm-new')">+ Nuevo cliente</button>
+        <button id="crm-btn-new" onclick="openModal('company-new')"
+          style="padding:.4rem .9rem;font-size:.75rem;border-radius:7px;border:none;background:#3b7dd8;color:#fff;cursor:pointer;white-space:nowrap;font-weight:600">+ Nueva empresa</button>
       </div>
 
-      <!-- Split: table (left-ish) + detail panel (right) -->
+      <!-- Split: table + detail -->
       <div style="display:flex;flex:1;overflow:hidden">
 
-        <!-- Table -->
+        <!-- Table area -->
         <div style="flex:1;overflow-y:auto;padding:1rem 1.25rem">
-          <table class="data-table" id="crm-table" style="width:100%;font-size:.78rem">
+
+          <!-- EMPRESAS table -->
+          <table id="crm-companies-table" class="crm-light-table" style="width:100%;font-size:.78rem">
             <thead>
               <tr>
-                <th style="width:200px">Empresa</th>
-                <th style="width:90px">País</th>
-                <th style="width:120px">Ciudad</th>
-                <th style="width:150px">Contacto</th>
-                <th style="width:170px">Email</th>
-                <th style="width:120px">Vol. m²/año</th>
-                <th style="width:110px">Turnover USD</th>
-                <th style="width:50px"></th>
+                <th>Empresa</th>
+                <th>País</th>
+                <th>Ciudad</th>
+                <th>Contactos</th>
+                <th>Canales</th>
+                <th>Vol. m²/año</th>
+                <th>Turnover USD</th>
+                <th style="width:36px"></th>
               </tr>
             </thead>
-            <tbody id="crm-tbody">
-              <tr><td colspan="8" style="text-align:center;color:var(--muted);padding:2rem">Cargando...</td></tr>
+            <tbody id="crm-companies-tbody">
+              <tr><td colspan="8" class="crm-empty">Cargando…</td></tr>
             </tbody>
           </table>
+
+          <!-- CONTACTOS table -->
+          <table id="crm-contacts-table" class="crm-light-table" style="width:100%;font-size:.78rem;display:none">
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Empresa</th>
+                <th>País</th>
+                <th>Cargo</th>
+                <th>Email</th>
+                <th>Teléfono</th>
+                <th style="width:36px"></th>
+              </tr>
+            </thead>
+            <tbody id="crm-contacts-tbody">
+              <tr><td colspan="7" class="crm-empty">Cargando…</td></tr>
+            </tbody>
+          </table>
+
         </div>
 
-        <!-- Detail panel -->
-        <div id="crm-detail-panel" style="width:380px;min-width:380px;border-left:1px solid var(--border);overflow-y:auto;display:none;flex-direction:column">
-          <div style="padding:.85rem 1rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.5rem">
+        <!-- Detail panel (empresas) -->
+        <div id="crm-detail-panel" style="width:400px;min-width:400px;border-left:1px solid #dde1e8;overflow-y:auto;display:none;flex-direction:column;background:#fff">
+          <div style="padding:.85rem 1rem;border-bottom:1px solid #dde1e8;display:flex;align-items:center;gap:.5rem">
             <div style="flex:1">
-              <div id="crm-d-name" style="font-size:.95rem;font-weight:700">—</div>
-              <div id="crm-d-country" style="font-size:.7rem;color:var(--muted)">—</div>
+              <div id="crm-d-name" style="font-size:.95rem;font-weight:700;color:#1a1a2e">—</div>
+              <div id="crm-d-country" style="font-size:.7rem;color:#888">—</div>
             </div>
-            <button class="btn-secondary" style="font-size:.68rem;padding:.25rem .6rem" onclick="openCRMEdit()">✏️</button>
-            <button class="btn-xs" style="border-color:var(--danger);color:var(--danger)" onclick="deleteCRMCustomer()">🗑</button>
+            <button onclick="openCRMEdit()"
+              style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #dde1e8;background:#fff;cursor:pointer">✏️ Editar</button>
+            <button onclick="deleteCRMCompany()"
+              style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #f5a3a3;color:#c0392b;background:#fff;cursor:pointer">🗑</button>
           </div>
           <div id="crm-d-body" style="padding:1rem;display:flex;flex-direction:column;gap:1rem;font-size:.78rem"></div>
         </div>
@@ -979,7 +1018,7 @@ const VIEW_TITLES = {
   'view-clientes':     'Clientes',
   'view-proyectos':    'Proyectos',
   'view-competidores': 'Competidores',
-  'view-crm':          'CRM — Top Customers',
+  'view-crm':          'CRM — Empresas & Contactos',
 };
 
 function showView(navEl) {
@@ -1894,7 +1933,7 @@ function openModal(type, ctxA, ctxB) {
         <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="1"></textarea></div>
       </div>`
     },
-    'crm-new': {
+    'company-new': {
       t: 'Nuevo cliente CRM',
       h: `<div class="form-grid2">
         <div class="form-row"><label>Empresa *</label><input id="f-company" type="text"></div>
@@ -1930,7 +1969,7 @@ function openModal(type, ctxA, ctxB) {
       <div class="form-row"><label>Progreso actual</label><textarea id="f-progress" rows="2"></textarea></div>
       <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
     },
-    'crm-edit': {
+    'company-edit': {
       t: 'Editar cliente CRM',
       h: (() => {
         const r = ctxA || {};
@@ -1966,6 +2005,43 @@ function openModal(type, ctxA, ctxB) {
         </div>
         <div class="form-row"><label>To-do</label><textarea id="f-todo" rows="2">${r.todo_list||''}</textarea></div>
         <div class="form-row"><label>Progreso</label><textarea id="f-progress" rows="2">${r.current_progress||''}</textarea></div>
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${r.notes||''}</textarea></div>`;
+      })()
+    },
+    'contact-new': {
+      t: 'Nuevo contacto',
+      h: (() => {
+        const compId   = (ctxA && ctxA.company_id)   || '';
+        const compName = (ctxA && ctxA.company_name) || '';
+        const compOpts = companiesData.map(c => `<option value="${c.id}"${c.id==compId?' selected':''}>${c.name}</option>`).join('');
+        return `
+        <div class="form-row"><label>Empresa *</label><select id="f-company-id"><option value="">—</option>${compOpts}</select></div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Nombre *</label><input id="f-name" type="text"></div>
+          <div class="form-row"><label>Cargo</label><input id="f-title" type="text"></div>
+        </div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text"></div>
+          <div class="form-row"><label>Email</label><input id="f-email" type="email"></div>
+        </div>
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`;
+      })()
+    },
+    'contact-edit': {
+      t: 'Editar contacto',
+      h: (() => {
+        const r = ctxA || {};
+        const compOpts = companiesData.map(c => `<option value="${c.id}"${c.id==r.company_id?' selected':''}>${c.name}</option>`).join('');
+        return `
+        <div class="form-row"><label>Empresa *</label><select id="f-company-id"><option value="">—</option>${compOpts}</select></div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Nombre *</label><input id="f-name" type="text" value="${r.name||''}"></div>
+          <div class="form-row"><label>Cargo</label><input id="f-title" type="text" value="${r.title||''}"></div>
+        </div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text" value="${r.phone||''}"></div>
+          <div class="form-row"><label>Email</label><input id="f-email" type="email" value="${r.email||''}"></div>
+        </div>
         <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${r.notes||''}</textarea></div>`;
       })()
     },
@@ -2042,7 +2118,7 @@ function openModal(type, ctxA, ctxB) {
   modal.classList.add('open');
 
   // Post-render: preselect values that can't be set via HTML value attr on <select>
-  if (type === 'crm-edit' && ctxA) {
+  if (type === 'company-edit' && ctxA) {
     const sel = document.getElementById('f-country');
     if (sel && ctxA.country) sel.value = ctxA.country;
   }
@@ -2188,9 +2264,9 @@ async function saveModal() {
       notes:           v('f-notes'),
     });
     loadMercado();
-  } else if (modalType === 'crm-new') {
+  } else if (modalType === 'company-new') {
     const payload = {
-      company_name:     v('f-company'),
+      name:             v('f-company'),
       phone:            v('f-phone'),
       country:          v('f-country'),
       city:             v('f-city'),
@@ -2198,10 +2274,6 @@ async function saveModal() {
       postal_code:      v('f-cp'),
       address1:         v('f-addr1'),
       multi_site:       v('f-multisite'),
-      contact_name:     v('f-contact'),
-      contact_title:    v('f-title'),
-      contact_phone:    v('f-cphone'),
-      contact_email:    v('f-email'),
       brands:           v('f-brands'),
       website:          v('f-website'),
       sales_channels:   v('f-channels'),
@@ -2212,12 +2284,12 @@ async function saveModal() {
       current_progress: v('f-progress'),
       notes:            v('f-notes'),
     };
-    if (!payload.company_name) { alert('El nombre de la empresa es obligatorio.'); return; }
-    await api('POST', '/api/crm', payload);
+    if (!payload.name) { alert('El nombre de la empresa es obligatorio.'); return; }
+    await api('POST', '/api/companies', payload);
     await loadCRM();
-  } else if (modalType === 'crm-edit') {
+  } else if (modalType === 'company-edit') {
     const payload = {
-      company_name:     v('f-company'),
+      name:             v('f-company'),
       phone:            v('f-phone'),
       country:          v('f-country'),
       city:             v('f-city'),
@@ -2225,10 +2297,6 @@ async function saveModal() {
       postal_code:      v('f-cp'),
       address1:         v('f-addr1'),
       multi_site:       v('f-multisite'),
-      contact_name:     v('f-contact'),
-      contact_title:    v('f-title'),
-      contact_phone:    v('f-cphone'),
-      contact_email:    v('f-email'),
       brands:           v('f-brands'),
       website:          v('f-website'),
       sales_channels:   v('f-channels'),
@@ -2239,10 +2307,37 @@ async function saveModal() {
       current_progress: v('f-progress'),
       notes:            v('f-notes'),
     };
-    if (!payload.company_name) { alert('El nombre de la empresa es obligatorio.'); return; }
-    await api('PUT', `/api/crm/${selectedCRMId}`, payload);
+    if (!payload.name) { alert('El nombre de la empresa es obligatorio.'); return; }
+    await api('PUT', `/api/companies/${selectedCompanyId}`, payload);
     await loadCRM();
-    if (selectedCRMId) selectCRMCustomer(selectedCRMId);
+    if (selectedCompanyId) selectCompany(selectedCompanyId);
+  } else if (modalType === 'contact-new') {
+    const payload = {
+      company_id: v('f-company-id'),
+      name:       v('f-name'),
+      title:      v('f-title'),
+      phone:      v('f-phone'),
+      email:      v('f-email'),
+      notes:      v('f-notes'),
+    };
+    if (!payload.company_id) { alert('Selecciona una empresa.'); return; }
+    if (!payload.name) { alert('El nombre del contacto es obligatorio.'); return; }
+    await api('POST', '/api/contacts', payload);
+    await loadCRM();
+    if (selectedCompanyId) selectCompany(selectedCompanyId);
+  } else if (modalType === 'contact-edit') {
+    const payload = {
+      company_id: v('f-company-id'),
+      name:       v('f-name'),
+      title:      v('f-title'),
+      phone:      v('f-phone'),
+      email:      v('f-email'),
+      notes:      v('f-notes'),
+    };
+    if (!payload.name) { alert('El nombre del contacto es obligatorio.'); return; }
+    await api('PUT', `/api/contacts/${modalCtx.a.id}`, payload);
+    await loadCRM();
+    if (selectedCompanyId) selectCompany(selectedCompanyId);
   }
   closeModal();
 }
@@ -2253,24 +2348,47 @@ document.getElementById('modal-backdrop').addEventListener('click', e => {
 });
 
 // ════════════════════════════════════════════════════════════════════════════
-//  CRM — Top Customers
+//  CRM — Companies & Contacts
 // ════════════════════════════════════════════════════════════════════════════
-let crmData         = [];
-let crmFiltered     = [];
-let selectedCRMId   = null;
+let crmTab          = 'companies';
+let companiesData   = [];
+let contactsData    = [];
+let selectedCompanyId = null;
+
+function switchCRMTab(tab) {
+  crmTab = tab;
+  const isComp = tab === 'companies';
+  document.getElementById('crm-companies-table').style.display = isComp ? '' : 'none';
+  document.getElementById('crm-contacts-table').style.display  = isComp ? 'none' : '';
+  document.getElementById('crm-detail-panel').style.display    = 'none';
+  document.getElementById('crm-btn-new').textContent = isComp ? '+ Nueva empresa' : '+ Nuevo contacto';
+  document.getElementById('crm-btn-new').onclick = isComp
+    ? () => openModal('company-new')
+    : () => openModal('contact-new');
+  const tComp = document.getElementById('crm-tab-companies');
+  const tCont = document.getElementById('crm-tab-contacts');
+  tComp.style.background = isComp ? '#3b7dd8' : '#fff';
+  tComp.style.color      = isComp ? '#fff'    : '#555';
+  tCont.style.background = isComp ? '#fff'    : '#3b7dd8';
+  tCont.style.color      = isComp ? '#555'    : '#fff';
+  filterCRM();
+}
 
 async function loadCRM() {
   try {
-    crmData = await api('GET', '/api/crm?limit=500');
-    // Populate country filter
+    const [comp, cont] = await Promise.all([
+      api('GET', '/api/companies?limit=500'),
+      api('GET', '/api/contacts?limit=500'),
+    ]);
+    companiesData = Array.isArray(comp) ? comp : [];
+    contactsData  = Array.isArray(cont) ? cont : [];
     const sel = document.getElementById('crm-country-sel');
     const existing = new Set([...sel.options].map(o => o.value));
-    const countries = [...new Set(crmData.map(r => r.country).filter(Boolean))].sort();
+    const countries = [...new Set(companiesData.map(r => r.country).filter(Boolean))].sort();
     countries.forEach(c => {
       if (!existing.has(c)) {
         const o = document.createElement('option');
-        o.value = c; o.textContent = c;
-        sel.appendChild(o);
+        o.value = c; o.textContent = c; sel.appendChild(o);
       }
     });
     filterCRM();
@@ -2280,101 +2398,142 @@ async function loadCRM() {
 function filterCRM() {
   const q       = (document.getElementById('crm-search').value || '').toLowerCase();
   const country = document.getElementById('crm-country-sel').value;
-  crmFiltered = crmData.filter(r => {
-    if (country && r.country !== country) return false;
-    if (q) {
-      const hay = `${r.company_name} ${r.contact_name} ${r.contact_email} ${r.brands}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-  renderCRMTable();
+  if (crmTab === 'companies') {
+    renderCompaniesTable(companiesData.filter(r => {
+      if (country && r.country !== country) return false;
+      if (q && !`${r.name} ${r.brands} ${r.city} ${r.sales_channels}`.toLowerCase().includes(q)) return false;
+      return true;
+    }));
+  } else {
+    renderContactsTable(contactsData.filter(r => {
+      if (country && r.company_country !== country) return false;
+      if (q && !`${r.name} ${r.email} ${r.title} ${r.company_name}`.toLowerCase().includes(q)) return false;
+      return true;
+    }));
+  }
 }
 
-function renderCRMTable() {
-  const tbody = document.getElementById('crm-tbody');
-  if (!crmFiltered.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:2rem">Sin resultados</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = crmFiltered.map(r => `
-    <tr class="${r.id === selectedCRMId ? 'crm-selected' : ''}" onclick="selectCRMCustomer(${r.id})" style="cursor:pointer">
-      <td style="font-weight:600">${r.company_name}</td>
+function renderCompaniesTable(rows) {
+  const tbody = document.getElementById('crm-companies-tbody');
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="8" class="crm-empty">Sin resultados</td></tr>`; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr class="${r.id === selectedCompanyId ? 'crm-selected' : ''}" onclick="selectCompany(${r.id})">
+      <td style="font-weight:600">${r.name}</td>
       <td>${r.country || '—'}</td>
       <td>${r.city || '—'}</td>
-      <td>${r.contact_name || '—'}</td>
-      <td style="color:var(--muted)">${r.contact_email || '—'}</td>
+      <td><span class="crm-contact-chip">${r.contact_count || 0}</span></td>
+      <td>${r.sales_channels || '—'}</td>
       <td>${r.annual_vol_m2 || '—'}</td>
       <td>${r.turnover_usd || '—'}</td>
-      <td><button class="btn-xs" onclick="event.stopPropagation();deleteCRMById(${r.id})">🗑</button></td>
+      <td><button style="border:none;background:none;cursor:pointer;color:#c0392b;font-size:.85rem"
+          onclick="event.stopPropagation();deleteCompany(${r.id})">🗑</button></td>
     </tr>`).join('');
 }
 
-function selectCRMCustomer(id) {
-  selectedCRMId = id;
-  renderCRMTable();
-  const r = crmData.find(x => x.id === id);
-  if (!r) return;
+function renderContactsTable(rows) {
+  const tbody = document.getElementById('crm-contacts-tbody');
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="7" class="crm-empty">Sin resultados</td></tr>`; return; }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td style="font-weight:600">${r.name}</td>
+      <td style="color:#3b7dd8;cursor:pointer" onclick="goToCompany(${r.company_id})">${r.company_name}</td>
+      <td>${r.company_country || '—'}</td>
+      <td>${r.title || '—'}</td>
+      <td>${r.email ? `<a href="mailto:${r.email}" style="color:#3b7dd8">${r.email}</a>` : '—'}</td>
+      <td>${r.phone || '—'}</td>
+      <td><button style="border:none;background:none;cursor:pointer;color:#c0392b;font-size:.85rem"
+          onclick="deleteContact(${r.id})">🗑</button></td>
+    </tr>`).join('');
+}
 
-  document.getElementById('crm-d-name').textContent    = r.company_name;
-  document.getElementById('crm-d-country').textContent = [r.city, r.state_region, r.country].filter(Boolean).join(', ');
+async function selectCompany(id) {
+  selectedCompanyId = id;
+  filterCRM();
+  try {
+    const r = await api('GET', `/api/companies/${id}`);
+    document.getElementById('crm-d-name').textContent    = r.name;
+    document.getElementById('crm-d-country').textContent = [r.city, r.state_region, r.country].filter(Boolean).join(', ');
+    const field = (label, val) => val ? `<div class="crm-detail-row"><span class="crm-detail-label">${label}</span><span class="crm-detail-value">${val}</span></div>` : '';
+    const card  = (title, content) => `<div class="crm-detail-card"><div class="crm-detail-card-title">${title}</div>${content}</div>`;
+    const contactsHtml = (r.contacts||[]).length
+      ? (r.contacts||[]).map(c => `
+          <div style="display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid #f0f2f5">
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:.8rem">${c.name}</div>
+              <div style="font-size:.7rem;color:#888">${[c.title,c.email,c.phone].filter(Boolean).join(' · ')}</div>
+            </div>
+            <button onclick="openModal('contact-edit',${JSON.stringify(c).replace(/"/g,'&quot;')})"
+              style="border:1px solid #dde1e8;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.65rem;cursor:pointer">✏️</button>
+            <button onclick="deleteContact(${c.id})"
+              style="border:1px solid #f5a3a3;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.65rem;cursor:pointer;color:#c0392b">🗑</button>
+          </div>`).join('')
+      : `<div style="color:#aaa;font-size:.75rem;padding:.5rem 0">Sin contactos registrados</div>`;
+    const companyName = r.name.replace(/'/g, "\'");
+    document.getElementById('crm-d-body').innerHTML = [
+      card('Empresa', [
+        field('Teléfono', r.phone),
+        field('Sitio web', r.website ? `<a href="${r.website}" target="_blank" style="color:#3b7dd8">${r.website}</a>` : null),
+        field('Multi-site', r.multi_site),
+        field('Dirección', [r.address1, r.city, r.state_region, r.postal_code, r.country].filter(Boolean).join(', ')),
+      ].join('')),
+      card('Comercial', [
+        field('Marcas / productos', r.brands),
+        field('Canales de venta', r.sales_channels),
+        field('Proveedor actual', r.supplier),
+        field('Volumen anual', r.annual_vol_m2),
+        field('Turnover USD', r.turnover_usd),
+        field('Último contacto', r.last_contact),
+      ].join('')),
+      r.todo_list || r.current_progress || r.notes ? card('Seguimiento', [
+        field('To-do', r.todo_list),
+        field('Progreso', r.current_progress),
+        field('Notas', r.notes),
+      ].join('')) : '',
+      `<div class="crm-detail-card">
+        <div class="crm-detail-card-title" style="display:flex;align-items:center;justify-content:space-between">
+          Contactos
+          <button onclick="openModal('contact-new',{company_id:${id},company_name:'${companyName}'})"
+            style="border:none;background:#3b7dd8;color:#fff;border-radius:5px;padding:.2rem .5rem;font-size:.62rem;cursor:pointer">+ Añadir</button>
+        </div>
+        ${contactsHtml}
+      </div>`,
+    ].join('');
+    document.getElementById('crm-detail-panel').style.display = 'flex';
+  } catch(e) { console.error(e); }
+}
 
-  const body = document.getElementById('crm-d-body');
-  const field = (label, val) => val ? `<div class="crm-detail-row"><span class="crm-detail-label">${label}</span><span class="crm-detail-value">${val}</span></div>` : '';
-  const card  = (title, content) => `<div class="crm-detail-card"><div class="crm-detail-card-title">${title}</div>${content}</div>`;
-
-  body.innerHTML = [
-    card('Empresa', [
-      field('Teléfono', r.phone),
-      field('Sitio web', r.website ? `<a href="${r.website}" target="_blank" style="color:var(--accent)">${r.website}</a>` : null),
-      field('Multi-site', r.multi_site),
-      field('Dirección', [r.address1, r.address2, r.city, r.state_region, r.postal_code, r.country].filter(Boolean).join(', ')),
-    ].join('')),
-    card('Contacto principal', [
-      field('Nombre', r.contact_name),
-      field('Cargo', r.contact_title),
-      field('Teléfono', r.contact_phone),
-      field('Email', r.contact_email ? `<a href="mailto:${r.contact_email}" style="color:var(--accent)">${r.contact_email}</a>` : null),
-    ].join('')),
-    card('Comercial', [
-      field('Marcas / productos', r.brands),
-      field('Canales de venta', r.sales_channels),
-      field('Proveedor actual', r.supplier),
-    ].join('')),
-    card('Volúmenes estimados', [
-      field('Volumen anual', r.annual_vol_m2),
-      field('Turnover USD', r.turnover_usd),
-      field('Último contacto', r.last_contact),
-    ].join('')),
-    r.todo_list || r.current_progress || r.notes ? card('Seguimiento', [
-      field('To-do', r.todo_list),
-      field('Progreso', r.current_progress),
-      field('Notas', r.notes),
-    ].join('')) : '',
-  ].join('');
-
-  document.getElementById('crm-detail-panel').style.display = 'flex';
+function goToCompany(id) {
+  switchCRMTab('companies');
+  selectCompany(id);
 }
 
 function openCRMEdit() {
-  const r = crmData.find(x => x.id === selectedCRMId);
+  const r = companiesData.find(x => x.id === selectedCompanyId);
   if (!r) return;
-  openModal('crm-edit', r);
+  openModal('company-edit', r);
 }
 
-async function deleteCRMById(id) {
-  if (!confirm('¿Eliminar este cliente del CRM?')) return;
-  await api('DELETE', `/api/crm/${id}`);
-  if (selectedCRMId === id) {
-    selectedCRMId = null;
+async function deleteCompany(id) {
+  if (!confirm('¿Eliminar esta empresa y todos sus contactos?')) return;
+  await api('DELETE', `/api/companies/${id}`);
+  if (selectedCompanyId === id) {
+    selectedCompanyId = null;
     document.getElementById('crm-detail-panel').style.display = 'none';
   }
   await loadCRM();
 }
 
-async function deleteCRMCustomer() {
-  if (selectedCRMId) await deleteCRMById(selectedCRMId);
+async function deleteCRMCompany() {
+  if (selectedCompanyId) await deleteCompany(selectedCompanyId);
 }
+
+async function deleteContact(id) {
+  if (!confirm('¿Eliminar este contacto?')) return;
+  await api('DELETE', `/api/contacts/${id}`);
+  await loadCRM();
+  if (selectedCompanyId) selectCompany(selectedCompanyId);
+}
+
 
 // ── Boot ──────────────────────────────────────────────────────────────────
 document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
