@@ -92,7 +92,7 @@ router.get('/history', requireAuth, async (req, res) => {
 });
 
 // POST /api/market
-router.post('/', requireAuth('admin','editor'), async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   try {
     const { country_code, product_category, year, volume_m2, value_usd, segment, source, notes } = req.body;
     const row = await db.q1(
@@ -112,7 +112,7 @@ router.post('/', requireAuth('admin','editor'), async (req, res) => {
 });
 
 // PUT /api/market/:id
-router.put('/:id', requireAuth('admin','editor'), async (req, res) => {
+router.put('/:id', requireAuth, async (req, res) => {
   try {
     const { volume_m2, value_usd, segment, source, notes } = req.body;
     await db.q(
@@ -125,7 +125,7 @@ router.put('/:id', requireAuth('admin','editor'), async (req, res) => {
 });
 
 // DELETE /api/market/:id
-router.delete('/:id', requireAuth('admin','editor'), async (req, res) => {
+router.delete('/:id', requireAuth, async (req, res) => {
   try {
     await db.q('DELETE FROM market_data WHERE id = $1', [+req.params.id]);
     res.json({ ok: true });
