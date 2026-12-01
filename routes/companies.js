@@ -47,7 +47,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // ── POST /api/companies ──────────────────────────────────────────────────────
-router.post('/'('editor'), async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const f = req.body;
     const row = await db.q1(
@@ -68,7 +68,7 @@ router.post('/'('editor'), async (req, res) => {
 });
 
 // ── PUT /api/companies/:id ───────────────────────────────────────────────────
-router.put('/:id'('editor'), async (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
     const f = req.body;
     const row = await db.q1(
@@ -90,7 +90,7 @@ router.put('/:id'('editor'), async (req, res) => {
 });
 
 // ── DELETE /api/companies/:id ────────────────────────────────────────────────
-router.delete('/:id'('admin'), async (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
     await db.q('DELETE FROM companies WHERE id=$1', [req.params.id]);
     res.json({ ok: true });
