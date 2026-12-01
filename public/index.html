@@ -1959,6 +1959,11 @@ function openModal(type, ctxA, ctxB) {
       </div>
       <div class="form-row"><label>Marcas / productos que maneja</label><input id="f-brands" type="text"></div>
       <div class="form-row"><label>Sitio web</label><input id="f-website" type="url" placeholder="https://..."></div>
+      <div class="form-grid2">
+        <div class="form-row"><label>LinkedIn</label><input id="f-linkedin" type="url" placeholder="https://linkedin.com/..."></div>
+        <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" placeholder="@usuario"></div>
+      </div>
+      <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" placeholder="+502 1234 5678"></div>
       <div class="form-row"><label>Canales de venta</label><input id="f-channels" type="text"></div>
       <div class="form-row"><label>Proveedor actual</label><input id="f-supplier" type="text"></div>
       <div class="form-grid2">
@@ -1974,7 +1979,7 @@ function openModal(type, ctxA, ctxB) {
       h: (() => {
         const r = ctxA || {};
         return `<div class="form-grid2">
-          <div class="form-row"><label>Empresa *</label><input id="f-company" type="text" value="${r.company_name||''}"></div>
+          <div class="form-row"><label>Empresa *</label><input id="f-company" type="text" value="${r.name||''}"></div>
           <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text" value="${r.phone||''}"></div>
         </div>
         <div class="form-grid2">
@@ -1997,6 +2002,11 @@ function openModal(type, ctxA, ctxB) {
         </div>
         <div class="form-row"><label>Marcas / productos</label><input id="f-brands" type="text" value="${r.brands||''}"></div>
         <div class="form-row"><label>Sitio web</label><input id="f-website" type="url" value="${r.website||''}"></div>
+        <div class="form-grid2">
+          <div class="form-row"><label>LinkedIn</label><input id="f-linkedin" type="url" value="${r.linkedin||''}" placeholder="https://linkedin.com/..."></div>
+          <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" value="${r.instagram||''}" placeholder="@usuario"></div>
+        </div>
+        <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" value="${r.whatsapp||''}" placeholder="+502 1234 5678"></div>
         <div class="form-row"><label>Canales de venta</label><input id="f-channels" type="text" value="${r.sales_channels||''}"></div>
         <div class="form-row"><label>Proveedor actual</label><input id="f-supplier" type="text" value="${r.supplier||''}"></div>
         <div class="form-grid2">
@@ -2024,6 +2034,11 @@ function openModal(type, ctxA, ctxB) {
           <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text"></div>
           <div class="form-row"><label>Email</label><input id="f-email" type="email"></div>
         </div>
+        <div class="form-grid2">
+          <div class="form-row"><label>LinkedIn</label><input id="f-linkedin" type="url" placeholder="https://linkedin.com/..."></div>
+          <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" placeholder="@usuario"></div>
+        </div>
+        <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" placeholder="+502 1234 5678"></div>
         <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`;
       })()
     },
@@ -2042,6 +2057,11 @@ function openModal(type, ctxA, ctxB) {
           <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text" value="${r.phone||''}"></div>
           <div class="form-row"><label>Email</label><input id="f-email" type="email" value="${r.email||''}"></div>
         </div>
+        <div class="form-grid2">
+          <div class="form-row"><label>LinkedIn</label><input id="f-linkedin" type="url" value="${r.linkedin||''}" placeholder="https://linkedin.com/..."></div>
+          <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" value="${r.instagram||''}" placeholder="@usuario"></div>
+        </div>
+        <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" value="${r.whatsapp||''}" placeholder="+502 1234 5678"></div>
         <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${r.notes||''}</textarea></div>`;
       })()
     },
@@ -2291,6 +2311,9 @@ async function saveModal() {
       supplier:         v('f-supplier'),
       annual_vol_m2:    v('f-vol'),
       turnover_usd:     v('f-turnover'),
+      linkedin:         v('f-linkedin'),
+      instagram:        v('f-instagram'),
+      whatsapp:         v('f-whatsapp'),
       todo_list:        v('f-todo'),
       current_progress: v('f-progress'),
       notes:            v('f-notes'),
@@ -2314,6 +2337,9 @@ async function saveModal() {
       supplier:         v('f-supplier'),
       annual_vol_m2:    v('f-vol'),
       turnover_usd:     v('f-turnover'),
+      linkedin:         v('f-linkedin'),
+      instagram:        v('f-instagram'),
+      whatsapp:         v('f-whatsapp'),
       todo_list:        v('f-todo'),
       current_progress: v('f-progress'),
       notes:            v('f-notes'),
@@ -2329,6 +2355,9 @@ async function saveModal() {
       title:      v('f-title'),
       phone:      v('f-phone'),
       email:      v('f-email'),
+      linkedin:   v('f-linkedin'),
+      instagram:  v('f-instagram'),
+      whatsapp:   v('f-whatsapp'),
       notes:      v('f-notes'),
     };
     if (!payload.company_id) { alert('Selecciona una empresa.'); return; }
@@ -2343,6 +2372,9 @@ async function saveModal() {
       title:      v('f-title'),
       phone:      v('f-phone'),
       email:      v('f-email'),
+      linkedin:   v('f-linkedin'),
+      instagram:  v('f-instagram'),
+      whatsapp:   v('f-whatsapp'),
       notes:      v('f-notes'),
     };
     if (!payload.name) { alert('El nombre del contacto es obligatorio.'); return; }
