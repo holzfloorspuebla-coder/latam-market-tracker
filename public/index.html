@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+[Resource from github at repo://holzfloorspuebla-coder/latam-market-tracker/sha/18cf764bf596622dc5959e65b601ef9c5f2cf2d5/contents/public/index.html] <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -488,6 +488,9 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     <div class="nav-item" data-view="view-crm" onclick="showView(this)">
       <span class="ni-icon">📋</span>CRM
     </div>
+    <div class="nav-item" data-view="view-bbl-reports" onclick="showView(this)">
+      <span class="ni-icon">📊</span>BBL Reports
+    </div>
   </div>
 
   <div class="nav-spacer"></div>
@@ -955,6 +958,131 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
       </div>
     </div><!-- /view-crm -->
 
+  <!-- ════════════════════════════════════════════════════════════════════
+       view-bbl-reports — Oportunidades, Fichas de cliente, Actas
+       ════════════════════════════════════════════════════════════════ -->
+  <div id="view-bbl-reports" class="view" style="display:none">
+
+    <!-- Sub-tabs -->
+    <div style="display:flex;gap:8px;margin-bottom:16px">
+      <button class="btn" id="tab-opp-btn"     onclick="bblTab('opp')"     style="background:#1F4E79;color:#fff">📋 Oportunidades</button>
+      <button class="btn" id="tab-profile-btn" onclick="bblTab('profile')" style="background:#2d6ca2;color:#fff">🏢 Fichas de cliente</button>
+      <button class="btn" id="tab-meeting-btn" onclick="bblTab('meeting')" style="background:#2d6ca2;color:#fff">📝 Actas de reunión</button>
+    </div>
+
+    <!-- ── TAB: Oportunidades ─────────────────────────────────────────── -->
+    <div id="tab-opp" class="bbl-tab">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+        <h2 style="margin:0">Oportunidades semanales</h2>
+        <select id="opp-week-sel" onchange="loadOpportunities()" style="padding:4px 8px;border-radius:6px;border:1px solid #ccc">
+          <option value="">— Semana actual —</option>
+        </select>
+        <button class="btn" onclick="downloadWeeklyReport()">⬇️ Descargar Excel</button>
+        <button class="btn" onclick="openOppForm(null)" style="background:#1F4E79;color:#fff;margin-left:auto">+ Nueva oportunidad</button>
+      </div>
+      <div id="opp-list"><em>Cargando...</em></div>
+
+      <!-- Modal nueva/editar oportunidad -->
+      <div id="opp-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;overflow:auto">
+        <div style="background:#fff;max-width:640px;margin:40px auto;border-radius:12px;padding:28px;box-shadow:0 8px 32px rgba(0,0,0,.18)">
+          <h3 id="opp-modal-title" style="margin-top:0">Nueva oportunidad</h3>
+          <form id="opp-form" onsubmit="saveOpportunity(event)">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+              <label>Semana<br><input name="week" placeholder="2026-W49" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" required></label>
+              <label>Cliente<br><input name="customer_name" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" required></label>
+              <label>País<br>
+                <select name="country_code" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="">—</option>
+                  <option value="MEX">México</option>
+                  <option value="GTM">Guatemala</option>
+                  <option value="SLV">El Salvador</option>
+                  <option value="HND">Honduras</option>
+                  <option value="NIC">Nicaragua</option>
+                  <option value="CRI">Costa Rica</option>
+                  <option value="PAN">Panamá</option>
+                  <option value="COL">Colombia</option>
+                  <option value="PER">Perú</option>
+                  <option value="CHL">Chile</option>
+                </select>
+              </label>
+              <label>Nivel<br>
+                <select name="opp_level" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="OPP">OPP (10-25%)</option>
+                  <option value="MPP">MPP (50%)</option>
+                  <option value="HPP">HPP (75-100%)</option>
+                </select>
+              </label>
+              <label>Categoría<br>
+                <select name="category" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="SPC">SPC</option>
+                  <option value="WPC">WPC</option>
+                  <option value="LVT">LVT</option>
+                  <option value="Laminate">Laminate</option>
+                  <option value="SAC">SAC</option>
+                  <option value="Accessories">Accessories</option>
+                </select>
+              </label>
+              <label>Producto / Lead<br><input name="product_lead" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
+              <label>Grosor<br><input name="thickness" placeholder="6.5mm" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
+              <label>Contenedores (20GP)<br><input name="qty_20gp" type="number" min="1" value="1" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
+              <label>Etapa<br>
+                <select name="stage" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="1">S1 — 10%</option>
+                  <option value="2">S2 — 25%</option>
+                  <option value="3">S3 — 50%</option>
+                  <option value="4">S4 — 75%</option>
+                  <option value="5">S5 — 100%</option>
+                </select>
+              </label>
+              <label>Sales<br><input name="sales" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
+              <label>Prioridad<br>
+                <select name="priority" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="High">High</option>
+                  <option value="Medium" selected>Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </label>
+              <label>Estado<br>
+                <select name="status" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="Ongoing" selected>Ongoing</option>
+                  <option value="Won">Won</option>
+                  <option value="Lost">Lost</option>
+                  <option value="Hold">Hold</option>
+                </select>
+              </label>
+            </div>
+            <label style="display:block;margin-top:12px">Notas<br><textarea name="notes" rows="2" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></textarea></label>
+            <label style="display:block;margin-top:8px">Siguiente acción<br><input name="next_action" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
+            <input type="hidden" name="_id">
+            <div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end">
+              <button type="button" class="btn" onclick="closeOppModal()">Cancelar</button>
+              <button type="submit" class="btn" style="background:#1F4E79;color:#fff">Guardar</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TAB: Fichas de cliente ────────────────────────────────────── -->
+    <div id="tab-profile" class="bbl-tab" style="display:none">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <h2 style="margin:0">Fichas de cliente</h2>
+        <button class="btn" onclick="openProfileForm(null)" style="background:#1F4E79;color:#fff;margin-left:auto">+ Nueva ficha</button>
+      </div>
+      <div id="profile-list"><em>Cargando...</em></div>
+    </div>
+
+    <!-- ── TAB: Actas de reunión ─────────────────────────────────────── -->
+    <div id="tab-meeting" class="bbl-tab" style="display:none">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <h2 style="margin:0">Actas de reunión</h2>
+        <button class="btn" onclick="openMeetingForm(null)" style="background:#1F4E79;color:#fff;margin-left:auto">+ Nueva acta</button>
+      </div>
+      <div id="meeting-list"><em>Cargando...</em></div>
+    </div>
+
+  </div><!-- /view-bbl-reports -->
+
   </div><!-- /content -->
 </div><!-- /main -->
 
@@ -1019,6 +1147,7 @@ const VIEW_TITLES = {
   'view-proyectos':    'Proyectos',
   'view-competidores': 'Competidores',
   'view-crm':          'CRM — Empresas & Contactos',
+  'view-bbl-reports':   'BBL Reports',
 };
 
 function showView(navEl) {
@@ -2592,6 +2721,230 @@ if (TOKEN) {
     .then(user => { if (user) { USER = user; showApp(); } })
     .catch(() => {});
 }
+
+// ══════════════════════════════════════════════════════════════════════════
+// BBL REPORTS — Oportunidades, Fichas, Actas
+// ══════════════════════════════════════════════════════════════════════════
+
+let bblCurrentTab = 'opp';
+
+function bblTab(tab) {
+  bblCurrentTab = tab;
+  document.querySelectorAll('.bbl-tab').forEach(el => el.style.display = 'none');
+  document.getElementById('tab-' + tab).style.display = '';
+  ['opp','profile','meeting'].forEach(function(t) {
+    var btn = document.getElementById('tab-' + t + '-btn');
+    btn.style.background = t === tab ? '#1F4E79' : '#2d6ca2';
+  });
+  if (tab === 'opp')     loadOpportunities();
+  if (tab === 'profile') loadProfiles();
+  if (tab === 'meeting') loadMeetings();
+}
+
+// Sobrescribir showView para cargar datos automáticamente
+var _origShowView = showView;
+window.showView = function(navEl) {
+  _origShowView(navEl);
+  if (navEl.dataset.view === 'view-bbl-reports') {
+    bblTab('opp');
+  }
+};
+
+// ── Oportunidades ─────────────────────────────────────────────────────────
+var oppEditId = null;
+
+async function loadOpportunities() {
+  var week = document.getElementById('opp-week-sel') ? document.getElementById('opp-week-sel').value : '';
+  var url = week ? '/api/opportunities?week=' + encodeURIComponent(week) : '/api/opportunities';
+  var rows = await apiFetch(url);
+  if (!Array.isArray(rows)) return;
+
+  // Cargar semanas disponibles
+  var weeks = await apiFetch('/api/opportunities/weeks');
+  var sel = document.getElementById('opp-week-sel');
+  if (Array.isArray(weeks) && sel) {
+    var cur = sel.value;
+    while (sel.options.length > 1) sel.remove(1);
+    weeks.forEach(function(w) {
+      var o = document.createElement('option');
+      o.value = w; o.textContent = w;
+      if (w === cur) o.selected = true;
+      sel.add(o);
+    });
+  }
+
+  var container = document.getElementById('opp-list');
+  if (!rows.length) {
+    container.innerHTML = '<p><em>Sin oportunidades para esta semana.</em></p>';
+    return;
+  }
+
+  var levelColor = { OPP: '#6c757d', MPP: '#1F4E79', HPP: '#198754' };
+
+  var tbody = rows.map(function(r, i) {
+    var bg = i % 2 ? '#f8f9fa' : '#fff';
+    var stageW = (r.stage || 1) * 18;
+    var stageHtml = '<span style="display:inline-block;width:' + stageW + 'px;height:8px;background:#1F4E79;border-radius:4px"></span> S' + (r.stage || 1);
+    var lvlColor = levelColor[r.opp_level] || '#6c757d';
+    var stColor = r.status === 'Won' ? '#198754' : r.status === 'Lost' ? '#dc3545' : '#555';
+    return '<tr style="background:' + bg + '">' +
+      '<td style="padding:8px 10px;font-weight:600">' + r.customer_name + '</td>' +
+      '<td style="text-align:center">' + (r.country_code || '—') + '</td>' +
+      '<td style="text-align:center"><span style="background:' + lvlColor + ';color:#fff;border-radius:4px;padding:2px 7px;font-size:.8rem">' + r.opp_level + '</span></td>' +
+      '<td style="text-align:center">' + (r.category || '—') + '</td>' +
+      '<td>' + (r.product_lead || '—') + '</td>' +
+      '<td style="text-align:center">' + stageHtml + '</td>' +
+      '<td style="text-align:center">' + (r.qty_20gp || 1) + '</td>' +
+      '<td>' + (r.sales || '—') + '</td>' +
+      '<td><span style="font-size:.8rem;color:' + stColor + '">' + r.status + '</span></td>' +
+      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="openOppForm(' + r.id + ')">✏️</button>' +
+      ' <button class="btn" style="padding:3px 10px;font-size:.8rem;background:#dc3545;color:#fff" onclick="deleteOpp(' + r.id + ')">🗑</button></td>' +
+      '</tr>';
+  }).join('');
+
+  container.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:.87rem">' +
+    '<thead><tr style="background:#1F4E79;color:#fff">' +
+    '<th style="padding:8px 10px;text-align:left">Cliente</th>' +
+    '<th>País</th><th>Nivel</th><th>Categoría</th><th>Producto</th>' +
+    '<th>Etapa</th><th>Cont.</th><th>Sales</th><th>Estado</th><th></th>' +
+    '</tr></thead><tbody>' + tbody + '</tbody></table>';
+}
+
+function openOppForm(id) {
+  oppEditId = id;
+  document.getElementById('opp-modal-title').textContent = id ? 'Editar oportunidad' : 'Nueva oportunidad';
+  document.getElementById('opp-form').reset();
+  document.querySelector('[name=_id]').value = '';
+  if (id) {
+    apiFetch('/api/opportunities/' + id).then(function(r) {
+      if (!r) return;
+      Object.entries(r).forEach(function(e) {
+        var el = document.querySelector('[name=' + e[0] + ']');
+        if (el) el.value = (e[1] !== null && e[1] !== undefined) ? e[1] : '';
+      });
+      document.querySelector('[name=_id]').value = id;
+    });
+  } else {
+    var now = new Date();
+    now.setDate(now.getDate() + 4 - (now.getDay() || 7));
+    var y = now.getFullYear();
+    var w = Math.ceil(((now - new Date(y,0,1))/86400000+1)/7);
+    document.querySelector('[name=week]').value = y + '-W' + String(w).padStart(2,'0');
+  }
+  document.getElementById('opp-modal').style.display = '';
+}
+
+function closeOppModal() {
+  document.getElementById('opp-modal').style.display = 'none';
+}
+
+async function saveOpportunity(e) {
+  e.preventDefault();
+  var fd = new FormData(e.target);
+  var body = {};
+  fd.forEach(function(v, k) { if (k !== '_id') body[k] = v; });
+  body.qty_20gp = parseInt(body.qty_20gp) || 1;
+  body.stage    = parseInt(body.stage)    || 1;
+
+  var id = fd.get('_id');
+  var method = id ? 'PUT' : 'POST';
+  var url    = id ? '/api/opportunities/' + id : '/api/opportunities';
+  var res = await apiFetch(url, { method: method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (res && (res.id || res.customer_name)) {
+    closeOppModal();
+    loadOpportunities();
+  } else {
+    alert('Error al guardar. Revisa la consola.');
+  }
+}
+
+async function deleteOpp(id) {
+  if (!confirm('¿Eliminar esta oportunidad?')) return;
+  await apiFetch('/api/opportunities/' + id, { method: 'DELETE' });
+  loadOpportunities();
+}
+
+function downloadWeeklyReport() {
+  var week = document.getElementById('opp-week-sel') ? document.getElementById('opp-week-sel').value : '';
+  var url = week ? '/api/opportunities/export/weekly?week=' + encodeURIComponent(week) : '/api/opportunities/export/weekly';
+  window.open(url, '_blank');
+}
+
+// ── Fichas de cliente ─────────────────────────────────────────────────────
+async function loadProfiles() {
+  var rows = await apiFetch('/api/profiles');
+  var container = document.getElementById('profile-list');
+  if (!Array.isArray(rows) || !rows.length) {
+    container.innerHTML = '<p><em>Sin fichas registradas. Crea la primera con el botón +.</em></p>';
+    return;
+  }
+  var tbody = rows.map(function(r, i) {
+    var bg = i % 2 ? '#f8f9fa' : '#fff';
+    return '<tr style="background:' + bg + '">' +
+      '<td style="padding:8px 10px;font-weight:600">' + (r.company_full_name || r.client_name || '—') + '</td>' +
+      '<td>' + (r.country_region || '—') + '</td>' +
+      '<td>' + (r.business_type || '—') + '</td>' +
+      '<td style="font-size:.8rem">' + (r.contact_info || '—') + '</td>' +
+      '<td>' + (r.prepared_by || '—') + '</td>' +
+      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="window.open(\'/api/profiles/' + r.id + '/export\',\'_blank\')">⬇️ Excel</button>' +
+      ' <button class="btn" style="padding:3px 10px;font-size:.8rem;background:#dc3545;color:#fff" onclick="deleteProfile(' + r.id + ')">🗑</button></td>' +
+      '</tr>';
+  }).join('');
+  container.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:.87rem">' +
+    '<thead><tr style="background:#1F4E79;color:#fff">' +
+    '<th style="padding:8px 10px;text-align:left">Empresa</th>' +
+    '<th>País</th><th>Tipo</th><th>Contacto</th><th>Preparado por</th><th></th>' +
+    '</tr></thead><tbody>' + tbody + '</tbody></table>';
+}
+
+function openProfileForm(id) {
+  alert('Formulario de ficha en construcción. Puedes importar los datos vía API (POST /api/profiles).');
+}
+
+async function deleteProfile(id) {
+  if (!confirm('¿Eliminar esta ficha?')) return;
+  await apiFetch('/api/profiles/' + id, { method: 'DELETE' });
+  loadProfiles();
+}
+
+// ── Actas de reunión ──────────────────────────────────────────────────────
+async function loadMeetings() {
+  var rows = await apiFetch('/api/meetings');
+  var container = document.getElementById('meeting-list');
+  if (!Array.isArray(rows) || !rows.length) {
+    container.innerHTML = '<p><em>Sin actas registradas. Crea la primera con el botón +.</em></p>';
+    return;
+  }
+  var tbody = rows.map(function(r, i) {
+    var bg = i % 2 ? '#f8f9fa' : '#fff';
+    var fecha = r.meeting_date ? r.meeting_date.slice(0,10) : '—';
+    return '<tr style="background:' + bg + '">' +
+      '<td style="padding:8px 10px">' + fecha + '</td>' +
+      '<td style="font-weight:600">' + (r.client_name || '—') + '</td>' +
+      '<td>' + (r.subject || '—') + '</td>' +
+      '<td>' + (r.format || '—') + '</td>' +
+      '<td>' + (r.recorder || '—') + '</td>' +
+      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="window.open(\'/api/meetings/' + r.id + '/export\',\'_blank\')">⬇️ Excel</button>' +
+      ' <button class="btn" style="padding:3px 10px;font-size:.8rem;background:#dc3545;color:#fff" onclick="deleteMeeting(' + r.id + ')">🗑</button></td>' +
+      '</tr>';
+  }).join('');
+  container.innerHTML = '<table style="width:100%;border-collapse:collapse;font-size:.87rem">' +
+    '<thead><tr style="background:#1F4E79;color:#fff">' +
+    '<th style="padding:8px 10px;text-align:left">Fecha</th>' +
+    '<th>Cliente</th><th>Asunto</th><th>Formato</th><th>Registrada por</th><th></th>' +
+    '</tr></thead><tbody>' + tbody + '</tbody></table>';
+}
+
+function openMeetingForm(id) {
+  alert('Formulario de acta en construcción. Puedes importar los datos vía API (POST /api/meetings).');
+}
+
+async function deleteMeeting(id) {
+  if (!confirm('¿Eliminar esta acta?')) return;
+  await apiFetch('/api/meetings/' + id, { method: 'DELETE' });
+  loadMeetings();
+}
+
 </script>
 </body>
 </html>
