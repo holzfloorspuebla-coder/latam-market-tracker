@@ -1,4 +1,4 @@
-[Resource from github at repo://holzfloorspuebla-coder/latam-market-tracker/sha/18cf764bf596622dc5959e65b601ef9c5f2cf2d5/contents/public/index.html] <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -2756,11 +2756,11 @@ var oppEditId = null;
 async function loadOpportunities() {
   var week = document.getElementById('opp-week-sel') ? document.getElementById('opp-week-sel').value : '';
   var url = week ? '/api/opportunities?week=' + encodeURIComponent(week) : '/api/opportunities';
-  var rows = await apiFetch(url);
+  var rows = await api('GET', url);
   if (!Array.isArray(rows)) return;
 
   // Cargar semanas disponibles
-  var weeks = await apiFetch('/api/opportunities/weeks');
+  var weeks = await api('GET', '/api/opportunities/weeks');
   var sel = document.getElementById('opp-week-sel');
   if (Array.isArray(weeks) && sel) {
     var cur = sel.value;
@@ -2816,7 +2816,7 @@ function openOppForm(id) {
   document.getElementById('opp-form').reset();
   document.querySelector('[name=_id]').value = '';
   if (id) {
-    apiFetch('/api/opportunities/' + id).then(function(r) {
+    api('GET', '/api/opportunities/' + id).then(function(r) {
       if (!r) return;
       Object.entries(r).forEach(function(e) {
         var el = document.querySelector('[name=' + e[0] + ']');
@@ -2849,7 +2849,7 @@ async function saveOpportunity(e) {
   var id = fd.get('_id');
   var method = id ? 'PUT' : 'POST';
   var url    = id ? '/api/opportunities/' + id : '/api/opportunities';
-  var res = await apiFetch(url, { method: method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  var res = await api(method, url, body);
   if (res && (res.id || res.customer_name)) {
     closeOppModal();
     loadOpportunities();
@@ -2860,7 +2860,7 @@ async function saveOpportunity(e) {
 
 async function deleteOpp(id) {
   if (!confirm('¿Eliminar esta oportunidad?')) return;
-  await apiFetch('/api/opportunities/' + id, { method: 'DELETE' });
+  await api('DELETE', '/api/opportunities/' + id);
   loadOpportunities();
 }
 
@@ -2872,7 +2872,7 @@ function downloadWeeklyReport() {
 
 // ── Fichas de cliente ─────────────────────────────────────────────────────
 async function loadProfiles() {
-  var rows = await apiFetch('/api/profiles');
+  var rows = await api('GET', '/api/profiles');
   var container = document.getElementById('profile-list');
   if (!Array.isArray(rows) || !rows.length) {
     container.innerHTML = '<p><em>Sin fichas registradas. Crea la primera con el botón +.</em></p>';
@@ -2903,13 +2903,13 @@ function openProfileForm(id) {
 
 async function deleteProfile(id) {
   if (!confirm('¿Eliminar esta ficha?')) return;
-  await apiFetch('/api/profiles/' + id, { method: 'DELETE' });
+  await api('DELETE', '/api/profiles/' + id);
   loadProfiles();
 }
 
 // ── Actas de reunión ──────────────────────────────────────────────────────
 async function loadMeetings() {
-  var rows = await apiFetch('/api/meetings');
+  var rows = await api('GET', '/api/meetings');
   var container = document.getElementById('meeting-list');
   if (!Array.isArray(rows) || !rows.length) {
     container.innerHTML = '<p><em>Sin actas registradas. Crea la primera con el botón +.</em></p>';
@@ -2941,7 +2941,7 @@ function openMeetingForm(id) {
 
 async function deleteMeeting(id) {
   if (!confirm('¿Eliminar esta acta?')) return;
-  await apiFetch('/api/meetings/' + id, { method: 'DELETE' });
+  await api('DELETE', '/api/meetings/' + id);
   loadMeetings();
 }
 
