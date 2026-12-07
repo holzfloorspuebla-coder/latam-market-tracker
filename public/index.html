@@ -958,9 +958,6 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
       </div>
     </div><!-- /view-crm -->
 
-  <!-- ════════════════════════════════════════════════════════════════════
-       view-bbl-reports — Oportunidades, Fichas de cliente, Actas
-       ════════════════════════════════════════════════════════════════ -->
   <div id="view-bbl-reports" class="view" style="display:none">
 
     <!-- Sub-tabs -->
@@ -1082,7 +1079,6 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     </div>
 
   </div><!-- /view-bbl-reports -->
-
   </div><!-- /content -->
 </div><!-- /main -->
 
@@ -1147,7 +1143,7 @@ const VIEW_TITLES = {
   'view-proyectos':    'Proyectos',
   'view-competidores': 'Competidores',
   'view-crm':          'CRM — Empresas & Contactos',
-  'view-bbl-reports':   'BBL Reports',
+      'view-bbl-reports': 'BBL Reports',
 };
 
 function showView(navEl) {
@@ -2722,9 +2718,6 @@ if (TOKEN) {
     .catch(() => {});
 }
 
-// ══════════════════════════════════════════════════════════════════════════
-// BBL REPORTS — Oportunidades, Fichas, Actas
-// ══════════════════════════════════════════════════════════════════════════
 
 let bblCurrentTab = 'opp';
 
@@ -2933,16 +2926,6 @@ async function loadMeetings() {
     '<th style="padding:8px 10px;text-align:left">Fecha</th>' +
     '<th>Cliente</th><th>Asunto</th><th>Formato</th><th>Registrada por</th><th></th>' +
     '</tr></thead><tbody>' + tbody + '</tbody></table>';
-}
-
-function openMeetingForm(id) {
-  alert('Formulario de acta en construcción. Puedes importar los datos vía API (POST /api/meetings).');
-}
-
-async function deleteMeeting(id) {
-  if (!confirm('¿Eliminar esta acta?')) return;
-  await api('DELETE', '/api/meetings/' + id);
-  loadMeetings();
 }
 
 </script>
