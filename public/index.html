@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+[Resource from github at repo://holzfloorspuebla-coder/latam-market-tracker/sha/ba62a65d1557079863d132e0a8cb4da84bfbf109/contents/public/index.html] <!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
@@ -1298,9 +1298,20 @@ function setMktYear(yr, btn) {
 }
 
 const COUNTRY_NAMES_ES = {
+  /* México y Centroamérica */
   MEX:'México', GTM:'Guatemala', BLZ:'Belice', SLV:'El Salvador', HND:'Honduras',
-  NIC:'Nicaragua', CRI:'Costa Rica', PAN:'Panamá', COL:'Colombia',
-  DOM:'Rep. Dominicana', PRI:'Puerto Rico'
+  NIC:'Nicaragua', CRI:'Costa Rica', PAN:'Panamá',
+  /* Caribe */
+  CUB:'Cuba', JAM:'Jamaica', HTI:'Haití', DOM:'Rep. Dominicana', PRI:'Puerto Rico',
+  TTO:'Trinidad y Tobago', BRB:'Barbados', BHS:'Bahamas', ABW:'Aruba', CUW:'Curazao',
+  MTQ:'Martinica', GLP:'Guadalupe', LCA:'Santa Lucía', VCT:'San Vicente y Granadinas',
+  GRD:'Granada', ATG:'Antigua y Barbuda', KNA:'San Cristóbal y Nieves', DMA:'Dominica',
+  BMU:'Bermuda', CYM:'Islas Caimán', VGB:'Islas Vírgenes Británicas',
+  TCA:'Islas Turks y Caicos', MAF:'San Martín',
+  /* Sudamérica */
+  COL:'Colombia', VEN:'Venezuela', ECU:'Ecuador', PER:'Perú', BOL:'Bolivia',
+  BRA:'Brasil', CHL:'Chile', ARG:'Argentina', URY:'Uruguay', PRY:'Paraguay',
+  GUY:'Guyana', SUR:'Surinam', GUF:'Guyana Francesa'
 };
 
 const PRODUCT_CATS = ['LVT','SPC','WPC','Wallcovering','WE','CR','LI','VCT','RU'];
@@ -1667,15 +1678,49 @@ function onLayerChange() {
   renderMapMarkers();
 }
 
+// Mapa inverso: nombre de país → código ISO
+const COUNTRY_NAME_TO_ISO = Object.fromEntries(
+  Object.entries(COUNTRY_NAMES_ES).map(([iso, name]) => [name.toLowerCase(), iso])
+);
+// Alias adicionales para variantes
+const COUNTRY_NAME_ALIASES = {
+  'mexico': 'MEX', 'méxico': 'MEX', 'mex': 'MEX',
+  'rep. dominicana': 'DOM', 'república dominicana': 'DOM', 'dominican republic': 'DOM',
+  'trinidad y tobago': 'TTO', 'trinidad and tobago': 'TTO',
+  'islas caimán': 'CYM', 'cayman islands': 'CYM', 'grand cayman': 'CYM',
+  'islas vírgenes británicas': 'VGB', 'virgin islands, british': 'VGB',
+  'san martín': 'MAF', 'saint martin (french part)': 'MAF',
+  'islas turks y caicos': 'TCA', 'turks & caicos islands': 'TCA',
+  'antigua y barbuda': 'ATG', 'antigua and barbuda': 'ATG',
+  'haití': 'HTI', 'haiti': 'HTI',
+  'panamá': 'PAN', 'panama': 'PAN',
+  'costa rica': 'CRI',
+  'colombia': 'COL', 'paraguay': 'PRY', 'aruba': 'ABW',
+  'bahamas': 'BHS', 'barbados': 'BRB', 'bermuda': 'BMU',
+  'jamaica': 'JAM', 'nicaragua': 'NIC', 'honduras': 'HND',
+  'el salvador': 'SLV', 'guatemala': 'GTM', 'cuba': 'CUB',
+  'puerto rico': 'PRI'
+};
+function countryToISO(name) {
+  if (!name) return null;
+  const lo = name.trim().toLowerCase();
+  return COUNTRY_NAME_ALIASES[lo] || COUNTRY_NAME_TO_ISO[lo] || null;
+}
+
 async function loadMapData() {
   const date = getDateParam();
-  const [projects, clients, projSummary] = await Promise.all([
+  const [projects, companies, projSummary] = await Promise.all([
     api('GET', `/api/projects?date=${date}`),
-    api('GET', `/api/clients?date=${date}`),
+    api('GET', `/api/companies`),
     api('GET', `/api/projects/by-country?date=${date}`),
   ]);
   mapData.projects    = projects    || [];
-  mapData.clients     = clients     || [];
+  // Convertir companies del CRM al formato que espera el mapa
+  mapData.clients     = (companies || []).map(c => ({
+    ...c,
+    country_code: countryToISO(c.country),
+    client_type:  c.company_type || 'other'
+  })).filter(c => c.country_code);
   mapData.projSummary = projSummary || {};
   document.getElementById('k-proj').textContent = mapData.projects.length;
   document.getElementById('k-cli').textContent  = mapData.clients.length;
@@ -1964,7 +2009,9 @@ function openModal(type, ctxA, ctxB) {
   const modal = document.getElementById('modal-backdrop');
   const title = document.getElementById('modal-title');
   const body  = document.getElementById('modal-body');
-  const countryOptions = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${c}">${n}</option>`).join('');
+  const countryOptions     = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${c}">${n}</option>`).join('');
+  // Para empresas CRM: value = nombre completo (como está en BD), no ISO
+  const countryOptionsName = Object.entries(COUNTRY_NAMES_ES).map(([c,n]) => `<option value="${n}">${n}</option>`).join('');
   const catOptions = PRODUCT_CATS.map(c => `<option value="${c}">${c}</option>`).join('');
 
   const forms = {
@@ -2063,7 +2110,7 @@ function openModal(type, ctxA, ctxB) {
         <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text"></div>
       </div>
       <div class="form-grid2">
-        <div class="form-row"><label>País</label><select id="f-country"><option value="">—</option>${countryOptions}</select></div>
+        <div class="form-row"><label>País</label><select id="f-country"><option value="">—</option>${countryOptionsName}</select></div>
         <div class="form-row"><label>Ciudad</label><input id="f-city" type="text"></div>
       </div>
       <div class="form-grid2">
@@ -2106,7 +2153,7 @@ function openModal(type, ctxA, ctxB) {
           <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text" value="${r.phone||''}"></div>
         </div>
         <div class="form-grid2">
-          <div class="form-row"><label>País</label><select id="f-country"><option value="">—</option>${countryOptions}</select></div>
+          <div class="form-row"><label>País</label><select id="f-country"><option value="">—</option>${countryOptionsName}</select></div>
           <div class="form-row"><label>Ciudad</label><input id="f-city" type="text" value="${r.city||''}"></div>
         </div>
         <div class="form-grid2">
