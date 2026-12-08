@@ -184,6 +184,36 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
 .btn-xs { font-size: .65rem; padding: .15rem .4rem; border-radius: 4px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; }
 .btn-xs:hover { border-color: var(--danger); color: var(--danger); }
 
+/* ── Kanban ─────────────────────────────────────────────────────────────────── */
+#crm-panel-kanban { display:flex; }
+.kb-col {
+  flex-shrink:0; width:220px; display:flex; flex-direction:column; gap:.5rem;
+}
+.kb-col-header {
+  font-size:.65rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+  padding:.4rem .6rem; border-radius:6px; display:flex; justify-content:space-between; align-items:center;
+}
+.kb-col-body {
+  flex:1; min-height:80px; overflow-y:auto; display:flex; flex-direction:column; gap:.5rem;
+  padding:.25rem 0;
+}
+.kb-col-body.drag-over { background:rgba(59,125,216,.08); border-radius:8px; }
+.kb-card {
+  background:#fff; border-radius:8px; padding:.6rem .75rem; box-shadow:0 1px 3px rgba(0,0,0,.08);
+  cursor:grab; border:1px solid #e5e9f0; user-select:none; transition:box-shadow .15s;
+}
+.kb-card:hover { box-shadow:0 3px 8px rgba(0,0,0,.13); }
+.kb-card.dragging { opacity:.45; }
+.kb-card-name { font-size:.82rem; font-weight:600; color:#1a1a2e; margin-bottom:.25rem; }
+.kb-card-country { font-size:.7rem; color:#64748b; }
+.kb-card-phone { font-size:.7rem; color:#64748b; }
+.kb-card-badge {
+  display:inline-block; font-size:.6rem; font-weight:700; letter-spacing:.06em;
+  padding:.12rem .4rem; border-radius:4px; margin-bottom:.3rem; text-transform:uppercase;
+}
+.kb-badge-client  { background:#dbeafe; color:#1d4ed8; }
+.kb-badge-project { background:#d1fae5; color:#065f46; }
+
 /* ── CRM view ──────────────────────────────────────────────────────────────── */
 .data-table { border-collapse: collapse; }
 .data-table th { font-size:.62rem;text-transform:uppercase;color:var(--muted);padding:.45rem .6rem;text-align:left;border-bottom:2px solid var(--border);white-space:nowrap; }
@@ -879,6 +909,8 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
             style="padding:.35rem .9rem;font-size:.78rem;border:none;cursor:pointer;background:#3b7dd8;color:#fff;font-weight:600">🏢 Empresas</button>
           <button id="crm-tab-contacts" onclick="switchCRMTab('contacts')"
             style="padding:.35rem .9rem;font-size:.78rem;border:none;cursor:pointer;background:#fff;color:#555">👤 Contactos</button>
+          <button id="crm-tab-kanban" onclick="switchCRMTab('kanban')"
+            style="padding:.35rem .9rem;font-size:.78rem;border:none;cursor:pointer;background:#fff;color:#555">🗂 Kanban</button>
         </div>
         <input id="crm-search" type="text" placeholder="🔍  Buscar…"
           style="flex:1;padding:.4rem .75rem;border-radius:7px;border:1px solid #dde1e8;background:#f9fafb;color:#1a1a2e;font-size:.8rem"
@@ -955,6 +987,12 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
         </div>
 
       </div>
+
+      <!-- ═══ KANBAN PANEL ══════════════════════════════════════════════════ -->
+      <div id="crm-panel-kanban" style="display:none;flex:1;overflow-x:auto;overflow-y:hidden;padding:1rem 1.25rem;gap:1rem;background:#f0f2f5">
+        <!-- columns rendered by JS -->
+      </div>
+
     </div><!-- /view-crm -->
 
   <div id="view-bbl-reports" class="view" style="display:none">
@@ -2739,35 +2777,164 @@ async function deleteMeeting(meetingId, companyId) {
 let crmTab          = 'companies';
 let companiesData   = [];
 let contactsData    = [];
+let projectsKanban  = [];   // projects for kanban
 let selectedCompanyId = null;
+
+// ── Kanban stages ────────────────────────────────────────────────────────────
+const KB_STAGES = [
+  { id:'Prospect',    label:'Prospect',    color:'#64748b', bg:'#f1f5f9' },
+  { id:'Contact',     label:'Contact',     color:'#2563eb', bg:'#dbeafe' },
+  { id:'Meeting',     label:'Meeting',     color:'#7c3aed', bg:'#ede9fe' },
+  { id:'Proposal',    label:'Proposal',    color:'#d97706', bg:'#fef3c7' },
+  { id:'Negotiation', label:'Negotiation', color:'#ea580c', bg:'#ffedd5' },
+  { id:'Won',         label:'Won',         color:'#059669', bg:'#d1fae5' },
+  { id:'Lost',        label:'Lost',        color:'#dc2626', bg:'#fee2e2' },
+];
+
+let kbDragItem = null;  // { type:'company'|'project', id, el }
+
+function renderKanban() {
+  const wrap = document.getElementById('crm-panel-kanban');
+  wrap.innerHTML = '';
+
+  const allCards = [
+    ...companiesData.map(c => ({ ...c, _type: 'company' })),
+    ...projectsKanban.map(p => ({ ...p, _type: 'project' })),
+  ];
+
+  KB_STAGES.forEach(stage => {
+    const cards = allCards.filter(c => (c.pipeline_stage || 'Prospect') === stage.id);
+
+    const col = document.createElement('div');
+    col.className = 'kb-col';
+    col.innerHTML = `
+      <div class="kb-col-header" style="background:${stage.bg};color:${stage.color}">
+        <span>${stage.label}</span>
+        <span style="font-size:.7rem;font-weight:600;opacity:.8">${cards.length}</span>
+      </div>
+      <div class="kb-col-body" data-stage="${stage.id}"></div>`;
+
+    const body = col.querySelector('.kb-col-body');
+
+    cards.forEach(card => {
+      const el = document.createElement('div');
+      el.className  = 'kb-card';
+      el.draggable  = true;
+      el.dataset.id   = card.id;
+      el.dataset.type = card._type;
+
+      const isClient  = card._type === 'company';
+      const badgeClass = isClient ? 'kb-badge-client' : 'kb-badge-project';
+      const badgeText  = isClient ? 'Cliente' : 'Proyecto';
+      const country    = card.country || '';
+      const phone      = card.phone   || card.phone_primary || '';
+
+      el.innerHTML = `
+        <div class="kb-card-badge ${badgeClass}">${badgeText}</div>
+        <div class="kb-card-name">${card.name}</div>
+        ${country ? `<div class="kb-card-country">🌍 ${country}</div>` : ''}
+        ${phone   ? `<div class="kb-card-phone">📞 ${phone}</div>`     : ''}`;
+
+      // drag events
+      el.addEventListener('dragstart', e => {
+        kbDragItem = { type: card._type, id: card.id, el };
+        setTimeout(() => el.classList.add('dragging'), 0);
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      el.addEventListener('dragend', () => {
+        el.classList.remove('dragging');
+        kbDragItem = null;
+      });
+
+      body.appendChild(el);
+    });
+
+    // drop zone
+    body.addEventListener('dragover', e => {
+      e.preventDefault();
+      body.classList.add('drag-over');
+    });
+    body.addEventListener('dragleave', () => body.classList.remove('drag-over'));
+    body.addEventListener('drop', async e => {
+      e.preventDefault();
+      body.classList.remove('drag-over');
+      if (!kbDragItem) return;
+      const newStage = body.dataset.stage;
+      const { type, id } = kbDragItem;
+
+      // optimistic update
+      if (type === 'company') {
+        const c = companiesData.find(x => x.id === id);
+        if (c) c.pipeline_stage = newStage;
+      } else {
+        const p = projectsKanban.find(x => x.id === id);
+        if (p) p.pipeline_stage = newStage;
+      }
+      renderKanban();
+
+      // persist
+      try {
+        const url = type === 'company'
+          ? `/api/companies/${id}`
+          : `/api/projects/${id}`;
+        await api('PUT', url, { pipeline_stage: newStage });
+      } catch (err) {
+        console.error('Kanban save error:', err);
+        // reload to restore real state
+        await loadCRM();
+        renderKanban();
+      }
+    });
+
+    wrap.appendChild(col);
+  });
+}
 
 function switchCRMTab(tab) {
   crmTab = tab;
-  const isComp = tab === 'companies';
-  document.getElementById('crm-companies-table').style.display = isComp ? '' : 'none';
-  document.getElementById('crm-contacts-table').style.display  = isComp ? 'none' : '';
+  const isComp   = tab === 'companies';
+  const isCont   = tab === 'contacts';
+  const isKanban = tab === 'kanban';
+
+  document.getElementById('crm-companies-table').style.display = isComp   ? '' : 'none';
+  document.getElementById('crm-contacts-table').style.display  = isCont   ? '' : 'none';
   document.getElementById('crm-detail-panel').style.display    = 'none';
-  document.getElementById('crm-btn-new').textContent = isComp ? '+ Nueva empresa' : '+ Nuevo contacto';
-  document.getElementById('crm-btn-new').onclick = isComp
-    ? () => openModal('company-new')
-    : () => openModal('contact-new');
-  const tComp = document.getElementById('crm-tab-companies');
-  const tCont = document.getElementById('crm-tab-contacts');
-  tComp.style.background = isComp ? '#3b7dd8' : '#fff';
-  tComp.style.color      = isComp ? '#fff'    : '#555';
-  tCont.style.background = isComp ? '#fff'    : '#3b7dd8';
-  tCont.style.color      = isComp ? '#555'    : '#fff';
-  filterCRM();
+  document.getElementById('crm-panel-kanban').style.display    = isKanban ? 'flex' : 'none';
+
+  // Show/hide search+filter+new-btn only on list tabs
+  document.getElementById('crm-search').style.display      = isKanban ? 'none' : '';
+  document.getElementById('crm-country-sel').style.display = isKanban ? 'none' : '';
+  document.getElementById('crm-btn-new').style.display     = isKanban ? 'none' : '';
+  if (!isKanban) {
+    document.getElementById('crm-btn-new').textContent = isComp ? '+ Nueva empresa' : '+ Nuevo contacto';
+    document.getElementById('crm-btn-new').onclick = isComp
+      ? () => openModal('company-new')
+      : () => openModal('contact-new');
+  }
+
+  // Tab button styles
+  const tabs = { companies: isComp, contacts: isCont, kanban: isKanban };
+  ['companies','contacts','kanban'].forEach(t => {
+    const el = document.getElementById(`crm-tab-${t}`);
+    if (!el) return;
+    el.style.background = tabs[t] ? '#3b7dd8' : '#fff';
+    el.style.color      = tabs[t] ? '#fff'    : '#555';
+  });
+
+  if (isKanban) renderKanban();
+  else filterCRM();
 }
 
 async function loadCRM() {
   try {
-    const [comp, cont] = await Promise.all([
+    const [comp, cont, proj] = await Promise.all([
       api('GET', '/api/companies?limit=500'),
       api('GET', '/api/contacts?limit=500'),
+      api('GET', '/api/projects?limit=500'),
     ]);
-    companiesData = Array.isArray(comp) ? comp : [];
-    contactsData  = Array.isArray(cont) ? cont : [];
+    companiesData  = Array.isArray(comp) ? comp : [];
+    contactsData   = Array.isArray(cont) ? cont : [];
+    projectsKanban = Array.isArray(proj) ? proj : [];
     const sel = document.getElementById('crm-country-sel');
     const existing = new Set([...sel.options].map(o => o.value));
     const countries = [...new Set(companiesData.map(r => r.country).filter(Boolean))].sort();
@@ -2777,11 +2944,13 @@ async function loadCRM() {
         o.value = c; o.textContent = c; sel.appendChild(o);
       }
     });
-    filterCRM();
+    if (crmTab === 'kanban') renderKanban();
+    else filterCRM();
   } catch (e) { console.error(e); }
 }
 
 function filterCRM() {
+  if (crmTab === 'kanban') { renderKanban(); return; }
   const q       = (document.getElementById('crm-search').value || '').toLowerCase();
   const country = document.getElementById('crm-country-sel').value;
   if (crmTab === 'companies') {
