@@ -486,9 +486,6 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     <div class="nav-item" data-view="view-crm" onclick="showView(this)">
       <span class="ni-icon">📋</span>CRM
     </div>
-    <div class="nav-item" data-view="view-bbl-reports" onclick="showView(this)">
-      <span class="ni-icon">📊</span>BBL Reports
-    </div>
   </div>
 
   <div class="nav-spacer"></div>
@@ -947,6 +944,10 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
             </div>
             <button onclick="openCRMEdit()"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #dde1e8;background:#fff;cursor:pointer">✏️ Editar</button>
+            <a id="btn-export-ficha" href="#"
+              style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #27ae60;color:#27ae60;background:#fff;cursor:pointer;text-decoration:none">⬇️ Ficha</a>
+            <button onclick="openModal('meeting-new', selectedCompanyId)"
+              style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #3b7dd8;color:#3b7dd8;background:#fff;cursor:pointer">📋 Nueva acta</button>
             <button onclick="deleteCRMCompany()"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #f5a3a3;color:#c0392b;background:#fff;cursor:pointer">🗑</button>
           </div>
@@ -1045,8 +1046,48 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
                   <option value="Hold">Hold</option>
                 </select>
               </label>
+              <label>Contacto<br><input name="contact_name" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" placeholder="Nombre del contacto"></label>
+              <label>Cargo / Rol<br><input name="contact_role" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" placeholder="Director de compras..."></label>
+              <label>Tipo de cliente<br>
+                <select name="customer_type" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="">—</option>
+                  <option value="Distributor">Distribuidor</option>
+                  <option value="Project">Proyecto</option>
+                  <option value="Retail">Retail</option>
+                  <option value="Contractor">Contratista</option>
+                  <option value="Developer">Desarrolladora</option>
+                  <option value="Other">Otro</option>
+                </select>
+              </label>
+              <label>Fuente del lead<br>
+                <select name="lead_source" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="">—</option>
+                  <option value="Direct visit">Visita directa</option>
+                  <option value="Trade show">Feria / Expo</option>
+                  <option value="Referral">Referido</option>
+                  <option value="Inbound">Inbound</option>
+                  <option value="Social media">Redes sociales</option>
+                  <option value="Cold call">Llamada en frío</option>
+                  <option value="Other">Otro</option>
+                </select>
+              </label>
+              <label>Serie de producto<br><input name="product_series" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" placeholder="BBL Pro, Aqua+..."></label>
+              <label>Estado de muestra<br>
+                <select name="sample_status" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px">
+                  <option value="">—</option>
+                  <option value="Not requested">No solicitada</option>
+                  <option value="Requested">Solicitada</option>
+                  <option value="Sent">Enviada</option>
+                  <option value="Approved">Aprobada</option>
+                  <option value="Rejected">Rechazada</option>
+                </select>
+              </label>
+              <label>Competidor actual<br><input name="competitor" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" placeholder="Proveedor que reemplaza..."></label>
+              <label>Próximo seguimiento<br><input name="next_followup" type="date" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
             </div>
-            <label style="display:block;margin-top:12px">Notas<br><textarea name="notes" rows="2" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></textarea></label>
+            <label style="display:block;margin-top:12px">Notas / Necesidad del cliente<br><textarea name="notes" rows="2" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></textarea></label>
+            <label style="display:block;margin-top:8px">Estrategia de cierre (Win Strategy)<br><textarea name="win_strategy" rows="2" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" placeholder="¿Cómo vamos a ganar esta oportunidad?"></textarea></label>
+            <label style="display:block;margin-top:8px">Obstáculo / Riesgo (Blocker)<br><input name="blocker" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px" placeholder="Principal obstáculo para cerrar"></label>
             <label style="display:block;margin-top:8px">Siguiente acción<br><input name="next_action" style="width:100%;padding:6px;border:1px solid #ccc;border-radius:6px"></label>
             <input type="hidden" name="_id">
             <div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end">
@@ -2212,6 +2253,80 @@ function openModal(type, ctxA, ctxB) {
         <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`;
       })()
     },
+    'meeting-new': {
+      t: 'Nueva acta de reunión',
+      h: (() => {
+        return `
+        <div class="form-grid2">
+          <div class="form-row"><label>Fecha de reunión *</label><input id="f-mdate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+          <div class="form-row"><label>Lugar</label><input id="f-mloc" type="text" placeholder="Ciudad, instalaciones…"></div>
+        </div>
+
+        <div class="form-row" style="margin-top:.5rem">
+          <label style="font-weight:700;color:#1F4E79">📋 Agenda y discusión</label>
+          <table style="width:100%;border-collapse:collapse;margin-top:.4rem;font-size:.77rem">
+            <thead>
+              <tr style="background:#D6E4F0">
+                <th style="padding:.3rem .5rem;width:40%;text-align:left;border:1px solid #BDD7EE">Tema</th>
+                <th style="padding:.3rem .5rem;text-align:left;border:1px solid #BDD7EE">Discusión / notas</th>
+                <th style="width:28px;border:1px solid #BDD7EE"></th>
+              </tr>
+            </thead>
+            <tbody id="agenda-tbody">
+              <tr>
+                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-topic" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Tema 1"></td>
+                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-disc" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Notas"></td>
+                <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <button type="button" onclick="addAgendaRow()" style="margin-top:.3rem;border:1px dashed #3b7dd8;background:#f0f6ff;color:#3b7dd8;border-radius:5px;padding:.2rem .6rem;font-size:.7rem;cursor:pointer">+ Añadir fila</button>
+        </div>
+
+        <div class="form-row" style="margin-top:.5rem">
+          <label>Conclusiones</label>
+          <textarea id="f-conclusions" rows="3" style="width:100%;padding:.4rem;border:1px solid #ccc;border-radius:5px;font-size:.77rem" placeholder="Resumen de acuerdos alcanzados…"></textarea>
+        </div>
+
+        <div class="form-row" style="margin-top:.5rem">
+          <label style="font-weight:700;color:#1F4E79">✅ Puntos de acción</label>
+          <table style="width:100%;border-collapse:collapse;margin-top:.4rem;font-size:.77rem">
+            <thead>
+              <tr style="background:#D6E4F0">
+                <th style="padding:.3rem .5rem;text-align:left;border:1px solid #BDD7EE">Acción</th>
+                <th style="padding:.3rem .5rem;width:28%;text-align:left;border:1px solid #BDD7EE">Responsable</th>
+                <th style="padding:.3rem .5rem;width:18%;text-align:left;border:1px solid #BDD7EE">Fecha límite</th>
+                <th style="width:28px;border:1px solid #BDD7EE"></th>
+              </tr>
+            </thead>
+            <tbody id="actions-tbody">
+              <tr>
+                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-txt" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Acción a tomar"></td>
+                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-resp" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Nombre"></td>
+                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-date" type="date" style="width:100%;border:none;outline:none;font-size:.77rem"></td>
+                <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <button type="button" onclick="addActionRow()" style="margin-top:.3rem;border:1px dashed #3b7dd8;background:#f0f6ff;color:#3b7dd8;border-radius:5px;padding:.2rem .6rem;font-size:.7rem;cursor:pointer">+ Añadir punto</button>
+        </div>
+
+        <div class="form-row" style="margin-top:.5rem">
+          <label>Nueva información</label>
+          <textarea id="f-newinfo" rows="2" style="width:100%;padding:.4rem;border:1px solid #ccc;border-radius:5px;font-size:.77rem" placeholder="Información nueva relevante…"></textarea>
+        </div>
+
+        <div class="form-grid2" style="margin-top:.5rem">
+          <div class="form-row"><label>Próxima reunión (fecha)</label><input id="f-nextdate" type="date"></div>
+          <div class="form-row"><label>Próxima reunión (lugar)</label><input id="f-nextloc" type="text" placeholder="Ciudad…"></div>
+        </div>
+
+        <div class="form-grid2" style="margin-top:.5rem">
+          <div class="form-row"><label>Preparado por</label><input id="f-prepby" type="text" placeholder="Nombre del responsable"></div>
+          <div class="form-row"><label>Cargo</label><input id="f-preptitle" type="text" placeholder="ej. Sales Manager"></div>
+        </div>`;
+      })()
+    },
     'contact-edit': {
       t: 'Editar contacto',
       h: (() => {
@@ -2551,8 +2666,68 @@ async function saveModal() {
     await api('PUT', `/api/contacts/${modalCtx.a.id}`, payload);
     await loadCRM();
     if (selectedCompanyId) selectCompany(selectedCompanyId);
+  } else if (modalType === 'meeting-new') {
+    const companyId = modalCtx.a;
+    const mdate = v('f-mdate');
+    if (!mdate) { alert('La fecha de reunión es obligatoria.'); return; }
+    // Recoger filas de agenda
+    const agendaRows = [...document.querySelectorAll('#agenda-tbody tr')].map(tr => ({
+      topic:      tr.querySelector('.agenda-topic')?.value || '',
+      discussion: tr.querySelector('.agenda-disc')?.value  || '',
+    })).filter(r => r.topic || r.discussion);
+    // Recoger puntos de acción
+    const actionRows = [...document.querySelectorAll('#actions-tbody tr')].map(tr => ({
+      action:      tr.querySelector('.action-txt')?.value  || '',
+      responsible: tr.querySelector('.action-resp')?.value || '',
+      due_date:    tr.querySelector('.action-date')?.value || null,
+    })).filter(r => r.action);
+    const payload = {
+      company_id:        companyId,
+      meeting_date:      mdate,
+      location:          v('f-mloc')      || null,
+      agenda:            agendaRows,
+      conclusions:       v('f-conclusions') || null,
+      action_items:      actionRows,
+      new_info:          v('f-newinfo')   || null,
+      next_meeting_date: v('f-nextdate')  || null,
+      next_meeting_loc:  v('f-nextloc')   || null,
+      prepared_by:       v('f-prepby')    || null,
+      prepared_title:    v('f-preptitle') || null,
+    };
+    await api('POST', '/api/meetings', payload);
+    if (selectedCompanyId) selectCompany(selectedCompanyId);
   }
   closeModal();
+}
+
+// ── Helpers para filas dinámicas de actas ───────────────────────────────────
+function addAgendaRow() {
+  const tbody = document.getElementById('agenda-tbody');
+  if (!tbody) return;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-topic" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Tema"></td>
+    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-disc" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Notas"></td>
+    <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+
+function addActionRow() {
+  const tbody = document.getElementById('actions-tbody');
+  if (!tbody) return;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-txt" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Acción"></td>
+    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-resp" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Responsable"></td>
+    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-date" type="date" style="width:100%;border:none;outline:none;font-size:.77rem"></td>
+    <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>`;
+  tbody.appendChild(tr);
+}
+
+async function deleteMeeting(meetingId, companyId) {
+  if (!confirm('¿Eliminar esta acta?')) return;
+  await api('DELETE', `/api/meetings/${meetingId}`);
+  if (companyId) selectCompany(companyId);
 }
 
 // close modal on backdrop click
@@ -2664,6 +2839,7 @@ async function selectCompany(id) {
     const r = await api('GET', `/api/companies/${id}`);
     document.getElementById('crm-d-name').textContent    = r.name;
     document.getElementById('crm-d-country').textContent = [r.city, r.state_region, r.country].filter(Boolean).join(', ');
+    document.getElementById('btn-export-ficha').href = `/api/companies/${id}/export`;
     const field = (label, val) => val ? `<div class="crm-detail-row"><span class="crm-detail-label">${label}</span><span class="crm-detail-value">${val}</span></div>` : '';
     const card  = (title, content) => `<div class="crm-detail-card"><div class="crm-detail-card-title">${title}</div>${content}</div>`;
     const contactsHtml = (r.contacts||[]).length
@@ -2708,6 +2884,38 @@ async function selectCompany(id) {
         </div>
         ${contactsHtml}
       </div>`,
+      await (async () => {
+        try {
+          const actas = await api('GET', `/api/meetings?company_id=${id}`);
+          if (!actas || actas.length === 0) {
+            return `<div class="crm-detail-card">
+              <div class="crm-detail-card-title" style="display:flex;align-items:center;justify-content:space-between">
+                Actas de reunión
+                <button onclick="openModal('meeting-new',${id})" style="border:none;background:#3b7dd8;color:#fff;border-radius:5px;padding:.2rem .5rem;font-size:.62rem;cursor:pointer">+ Nueva acta</button>
+              </div>
+              <div style="color:#aaa;font-size:.75rem;padding:.5rem 0">Sin actas registradas</div>
+            </div>`;
+          }
+          const actasHtml = actas.map(a => `
+            <div style="display:flex;align-items:center;gap:.5rem;padding:.45rem 0;border-bottom:1px solid #f0f2f5">
+              <div style="flex:1">
+                <div style="font-weight:600;font-size:.78rem">${String(a.meeting_date).slice(0,10)}</div>
+                <div style="font-size:.68rem;color:#888">${a.location || '—'}</div>
+              </div>
+              <a href="/api/meetings/${a.id}/export" target="_blank"
+                style="border:1px solid #dde1e8;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.62rem;cursor:pointer;text-decoration:none;color:#1a1a2e" title="Exportar Excel">⬇️ Excel</a>
+              <button onclick="deleteMeeting(${a.id},${id})"
+                style="border:1px solid #f5a3a3;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.62rem;cursor:pointer;color:#c0392b">🗑</button>
+            </div>`).join('');
+          return `<div class="crm-detail-card">
+            <div class="crm-detail-card-title" style="display:flex;align-items:center;justify-content:space-between">
+              Actas de reunión
+              <button onclick="openModal('meeting-new',${id})" style="border:none;background:#3b7dd8;color:#fff;border-radius:5px;padding:.2rem .5rem;font-size:.62rem;cursor:pointer">+ Nueva acta</button>
+            </div>
+            ${actasHtml}
+          </div>`;
+        } catch(e) { return ''; }
+      })(),
     ].join('');
     document.getElementById('crm-detail-panel').style.display = 'flex';
   } catch(e) { console.error(e); }
