@@ -2,7 +2,7 @@
 const express    = require('express');
 const router     = express.Router();
 const db         = require('../db');
-const requireAuth = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 
 // GET /api/activity/weekly
 // Devuelve resumen de los últimos 7 días agrupado por tipo y acción
