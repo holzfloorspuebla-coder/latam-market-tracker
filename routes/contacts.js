@@ -1,10 +1,26 @@
-// routes/contacts.js — CRUD para contacts
+// routes/contacts.js — CRUD para contacts (con contacto principal por empresa)
 const express = require('express');
 const router  = express.Router();
 const db      = require('../db');
 const { requireAuth } = require('../middleware/auth');
 
 router.use(requireAuth);
+
+// Ejecuta fn(client) dentro de una transacción
+async function withTx(fn) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (_) { /* ignorar */ }
+    throw e;
+  } finally {
+    client.release();
+  }
+}
 
 // ── GET /api/contacts — lista global (opcional: filtrar por company_id) ───────
 router.get('/', async (req, res) => {
@@ -40,7 +56,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const row = await db.q1(
-      `SELECT ct.*, c.name AS company_name
+      `SELECT ct.*, c.name AS company_name, c.country AS company_country
        FROM contacts ct JOIN companies c ON c.id = ct.company_id
        WHERE ct.id=$1`,
       [req.params.id]
@@ -51,28 +67,81 @@ router.get('/:id', async (req, res) => {
 });
 
 // ── POST /api/contacts ───────────────────────────────────────────────────────
+// is_primary: true → este pasa a ser el principal y el anterior queda como contacto normal
 router.post('/', async (req, res) => {
   try {
     const f = req.body;
     if (!f.company_id) return res.status(400).json({ error: 'company_id requerido' });
-    const row = await db.q1(
-      `INSERT INTO contacts (company_id, name, title, phone, email, notes)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [f.company_id, f.name, f.title, f.phone, f.email, f.notes]
-    );
+    const makePrimary = f.is_primary === true;
+
+    const row = await withTx(async (c) => {
+      if (makePrimary) {
+        await c.query('UPDATE contacts SET is_primary=false WHERE company_id=$1 AND is_primary', [f.company_id]);
+      }
+      const r = await c.query(
+        `INSERT INTO contacts
+           (company_id, name, title, phone, email, linkedin, instagram, whatsapp, notes, is_primary)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        [f.company_id, f.name, f.title, f.phone, f.email,
+         f.linkedin, f.instagram, f.whatsapp, f.notes, makePrimary]
+      );
+      return r.rows[0];
+    });
     res.status(201).json(row);
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 
 // ── PUT /api/contacts/:id ────────────────────────────────────────────────────
+// Actualiza los datos del contacto. is_primary solo se respeta cuando es true
+// (para quitar la marca de principal se designa a otro contacto como principal).
 router.put('/:id', async (req, res) => {
   try {
-    const f = req.body;
-    const row = await db.q1(
-      `UPDATE contacts SET name=$1, title=$2, phone=$3, email=$4, notes=$5
-       WHERE id=$6 RETURNING *`,
-      [f.name, f.title, f.phone, f.email, f.notes, req.params.id]
-    );
+    const f  = req.body;
+    const id = Number(req.params.id);
+    const makePrimary = f.is_primary === true;
+
+    const row = await withTx(async (c) => {
+      const cur = await c.query('SELECT company_id FROM contacts WHERE id=$1 FOR UPDATE', [id]);
+      if (!cur.rows[0]) return null;
+      if (makePrimary) {
+        await c.query(
+          'UPDATE contacts SET is_primary=false WHERE company_id=$1 AND id<>$2 AND is_primary',
+          [cur.rows[0].company_id, id]
+        );
+      }
+      const r = await c.query(
+        `UPDATE contacts SET
+           name=$1, title=$2, phone=$3, email=$4,
+           linkedin=$5, instagram=$6, whatsapp=$7, notes=$8,
+           is_primary = CASE WHEN $9::boolean THEN true ELSE is_primary END
+         WHERE id=$10 RETURNING *`,
+        [f.name, f.title, f.phone, f.email,
+         f.linkedin, f.instagram, f.whatsapp, f.notes,
+         makePrimary, id]
+      );
+      return r.rows[0];
+    });
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    res.json(row);
+  } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+});
+
+// ── PATCH /api/contacts/:id/primary — convertir en contacto principal ────────
+router.patch('/:id/primary', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ error: 'ID no válido' });
+
+    const row = await withTx(async (c) => {
+      const cur = await c.query('SELECT company_id FROM contacts WHERE id=$1 FOR UPDATE', [id]);
+      if (!cur.rows[0]) return null;
+      await c.query(
+        'UPDATE contacts SET is_primary=false WHERE company_id=$1 AND id<>$2 AND is_primary',
+        [cur.rows[0].company_id, id]
+      );
+      const r = await c.query('UPDATE contacts SET is_primary=true WHERE id=$1 RETURNING *', [id]);
+      return r.rows[0];
+    });
     if (!row) return res.status(404).json({ error: 'Not found' });
     res.json(row);
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
