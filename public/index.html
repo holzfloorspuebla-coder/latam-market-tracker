@@ -2438,6 +2438,20 @@ function openModal(type, ctxA, ctxB) {
       </div>
       <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`
     },
+    'project-edit': {
+      t: 'Editar proyecto',
+      h: (() => {
+        const p = ctxA || {};
+        const startDate = p.start_date ? String(p.start_date).slice(0, 10) : '';
+        return `<div class="form-row"><label>Nombre del proyecto</label><input id="f-name" type="text" value="${escAttr(p.name)}"></div>
+        <div class="form-grid2">
+          <div class="form-row"><label>País</label><select id="f-country">${countryOptions}</select></div>
+          <div class="form-row"><label>Valor USD</label><input id="f-value" type="number" value="${p.value_usd ?? ''}" placeholder="0"></div>
+        </div>
+        <div class="form-row"><label>Fecha de inicio</label><input id="f-start" type="date" value="${startDate}"></div>
+        <div class="form-row"><label>Descripción</label><textarea id="f-description" rows="3">${escHtml(p.description)}</textarea></div>`;
+      })()
+    },
     'country-data': {
       t: 'Actualizar datos de país',
       h: `<div class="form-grid2">
@@ -2464,6 +2478,10 @@ function openModal(type, ctxA, ctxB) {
   if (type === 'company-edit' && ctxA) {
     const sel = document.getElementById('f-country');
     if (sel && ctxA.country) sel.value = ctxA.country;
+  }
+  if (type === 'project-edit' && ctxA) {
+    const sel = document.getElementById('f-country');
+    if (sel && ctxA.country_code) sel.value = ctxA.country_code;
   }
 }
 
@@ -2608,6 +2626,20 @@ async function saveModal() {
       snapshot_date:  getCurrentDate(),
     });
     loadProyectos();
+  } else if (modalType === 'project-edit') {
+    const p = modalCtx.a || {};
+    const name = v('f-name').trim();
+    if (!name) { alert('El nombre del proyecto es obligatorio.'); return; }
+    // El PUT actual reescribe todos los campos: se reenvía client_id para no perderlo
+    await api('PUT', `/api/projects/${p.id}`, {
+      name,
+      country_code: v('f-country'),
+      client_id:    p.client_id || null,
+      description:  v('f-description'),
+      value_usd:    parseFloat(v('f-value')) || null,
+      start_date:   v('f-start') || null,
+    });
+    await loadCRM();
   } else if (modalType === 'country-data') {
     const country = v('f-country');
     await api('POST', `/api/countries/${country}/data`, {
@@ -2780,6 +2812,17 @@ let contactsData    = [];
 let projectsKanban  = [];   // projects for kanban
 let selectedCompanyId = null;
 
+// ── Búsqueda tolerante: ignora tildes, mayúsculas y espacios de más ─────────
+function norm(s) {
+  return String(s ?? '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/\s+/g, ' ').trim();
+}
+function escHtml(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function escAttr(s) { return escHtml(s).replace(/"/g,'&quot;'); }
+
 // ── Kanban stages ────────────────────────────────────────────────────────────
 const KB_STAGES = [
   { id:'Prospect',    label:'Prospect',    color:'#64748b', bg:'#f1f5f9' },
@@ -2797,10 +2840,11 @@ function renderKanban() {
   const wrap = document.getElementById('crm-panel-kanban');
   wrap.innerHTML = '';
 
+  const q = norm(document.getElementById('crm-search').value);
   const allCards = [
     ...companiesData.map(c => ({ ...c, _type: 'company' })),
     ...projectsKanban.map(p => ({ ...p, _type: 'project' })),
-  ];
+  ].filter(c => !q || norm(`${c.name} ${c.country || c.country_name || ''} ${c.phone || ''}`).includes(q));
 
   KB_STAGES.forEach(stage => {
     const cards = allCards.filter(c => (c.pipeline_stage || 'Prospect') === stage.id);
@@ -2826,14 +2870,28 @@ function renderKanban() {
       const isClient  = card._type === 'company';
       const badgeClass = isClient ? 'kb-badge-client' : 'kb-badge-project';
       const badgeText  = isClient ? 'Cliente' : 'Proyecto';
-      const country    = card.country || '';
+      const country    = card.country || card.country_name || '';
       const phone      = card.phone   || card.phone_primary || '';
 
+      el.title = 'Click para abrir y editar · arrastra para cambiar de fase';
       el.innerHTML = `
         <div class="kb-card-badge ${badgeClass}">${badgeText}</div>
-        <div class="kb-card-name">${card.name}</div>
-        ${country ? `<div class="kb-card-country">🌍 ${country}</div>` : ''}
-        ${phone   ? `<div class="kb-card-phone">📞 ${phone}</div>`     : ''}`;
+        <div class="kb-card-name">${escHtml(card.name)}</div>
+        ${country ? `<div class="kb-card-country">🌍 ${escHtml(country)}</div>` : ''}
+        ${phone   ? `<div class="kb-card-phone">📞 ${escHtml(phone)}</div>`     : ''}`;
+
+      // click → abre la ficha para editar (un arrastre no dispara click)
+      el.addEventListener('click', () => {
+        if (card._type === 'company') {
+          const r = companiesData.find(x => x.id === card.id);
+          if (!r) return;
+          selectedCompanyId = r.id;
+          openModal('company-edit', r);
+        } else {
+          const r = projectsKanban.find(x => x.id === card.id);
+          if (r) openModal('project-edit', r);
+        }
+      });
 
       // drag events
       el.addEventListener('dragstart', e => {
@@ -2873,16 +2931,14 @@ function renderKanban() {
       renderKanban();
 
       // persist
+      // api() devuelve null (no lanza) si el servidor responde con error
       try {
-        const url = type === 'company'
-          ? `/api/companies/${id}`
-          : `/api/projects/${id}`;
-        await api('PUT', url, { pipeline_stage: newStage });
+        const saved = await api('PATCH', `/api/pipeline/${type}/${id}`, { pipeline_stage: newStage });
+        if (!saved) throw new Error('El servidor no guardó la fase');
       } catch (err) {
         console.error('Kanban save error:', err);
-        // reload to restore real state
-        await loadCRM();
-        renderKanban();
+        alert('No se pudo guardar el cambio de fase. Se restaura el estado anterior.');
+        await loadCRM();   // recarga el estado real desde la BD y repinta el Kanban
       }
     });
 
@@ -2903,7 +2959,8 @@ function switchCRMTab(tab) {
   document.getElementById('crm-panel-kanban').style.display    = isKanban ? 'flex' : 'none';
 
   // Show/hide search+filter+new-btn only on list tabs
-  document.getElementById('crm-search').style.display      = isKanban ? 'none' : '';
+  // El buscador se mantiene visible también en Kanban; país y "Nueva…" solo en listas
+  document.getElementById('crm-search').style.display      = '';
   document.getElementById('crm-country-sel').style.display = isKanban ? 'none' : '';
   document.getElementById('crm-btn-new').style.display     = isKanban ? 'none' : '';
   if (!isKanban) {
@@ -2952,18 +3009,18 @@ async function loadCRM() {
 
 function filterCRM() {
   if (crmTab === 'kanban') { renderKanban(); return; }
-  const q       = (document.getElementById('crm-search').value || '').toLowerCase();
+  const q       = norm(document.getElementById('crm-search').value);
   const country = document.getElementById('crm-country-sel').value;
   if (crmTab === 'companies') {
     renderCompaniesTable(companiesData.filter(r => {
       if (country && r.country !== country) return false;
-      if (q && !`${r.name} ${r.brands} ${r.city} ${r.sales_channels}`.toLowerCase().includes(q)) return false;
+      if (q && !norm(`${r.name} ${r.brands} ${r.city} ${r.sales_channels}`).includes(q)) return false;
       return true;
     }));
   } else {
     renderContactsTable(contactsData.filter(r => {
       if (country && r.company_country !== country) return false;
-      if (q && !`${r.name} ${r.email} ${r.title} ${r.company_name}`.toLowerCase().includes(q)) return false;
+      if (q && !norm(`${r.name} ${r.email} ${r.title} ${r.company_name}`).includes(q)) return false;
       return true;
     }));
   }
