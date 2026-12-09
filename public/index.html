@@ -3351,6 +3351,177 @@ async function loadMeetings() {
     '</tr></thead><tbody>' + tbody + '</tbody></table>';
 }
 
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WEEKLY ACTIVITY NOTIFICATION — aparece los jueves a las 10am
+// ════════════════════════════════════════════════════════════════════════════
+(function() {
+  const STORAGE_KEY = 'bbl_activity_shown';
+
+  function isThursdayAfter10() {
+    const now = new Date();
+    return now.getDay() === 4 && now.getHours() >= 10;
+  }
+
+  function alreadyShownToday() {
+    const val = localStorage.getItem(STORAGE_KEY);
+    if (!val) return false;
+    const d = new Date(val);
+    const now = new Date();
+    return d.toDateString() === now.toDateString();
+  }
+
+  function markShown() {
+    localStorage.setItem(STORAGE_KEY, new Date().toISOString());
+  }
+
+  function entityLabel(type) {
+    return { company:'Cliente', project:'Proyecto', opportunity:'Oportunidad', meeting:'Reunión' }[type] || type;
+  }
+
+  function buildHTML(summary) {
+    const sections = [];
+
+    if (summary.stage_changes.length) {
+      sections.push(`<div class="wa-section">
+        <div class="wa-section-title">🔄 Movimientos de fase (${summary.stage_changes.length})</div>
+        ${summary.stage_changes.map(r => `
+          <div class="wa-row">
+            <span class="wa-badge wa-badge-${r.entity_type}">${entityLabel(r.entity_type)}</span>
+            <span class="wa-name">${r.entity_name || '—'}</span>
+            <span class="wa-arrow">${r.old_value} → ${r.new_value}</span>
+          </div>`).join('')}
+      </div>`);
+    }
+
+    if (summary.new_companies.length) {
+      sections.push(`<div class="wa-section">
+        <div class="wa-section-title">🏢 Nuevos clientes (${summary.new_companies.length})</div>
+        ${summary.new_companies.map(r => `
+          <div class="wa-row">
+            <span class="wa-badge wa-badge-company">Cliente</span>
+            <span class="wa-name">${r.entity_name || '—'}</span>
+          </div>`).join('')}
+      </div>`);
+    }
+
+    if (summary.new_projects.length) {
+      sections.push(`<div class="wa-section">
+        <div class="wa-section-title">📐 Nuevos proyectos (${summary.new_projects.length})</div>
+        ${summary.new_projects.map(r => `
+          <div class="wa-row">
+            <span class="wa-badge wa-badge-project">Proyecto</span>
+            <span class="wa-name">${r.entity_name || '—'}</span>
+          </div>`).join('')}
+      </div>`);
+    }
+
+    if (summary.new_opportunities.length || summary.updated_opportunities.length) {
+      const total = summary.new_opportunities.length + summary.updated_opportunities.length;
+      sections.push(`<div class="wa-section">
+        <div class="wa-section-title">💼 Oportunidades (${total})</div>
+        ${summary.new_opportunities.map(r => `
+          <div class="wa-row">
+            <span class="wa-badge wa-badge-new">Nueva</span>
+            <span class="wa-name">${r.entity_name || '—'}</span>
+          </div>`).join('')}
+        ${summary.updated_opportunities.map(r => `
+          <div class="wa-row">
+            <span class="wa-badge wa-badge-upd">Actualizada</span>
+            <span class="wa-name">${r.entity_name || '—'}</span>
+          </div>`).join('')}
+      </div>`);
+    }
+
+    if (summary.new_meetings.length) {
+      sections.push(`<div class="wa-section">
+        <div class="wa-section-title">📋 Reuniones registradas (${summary.new_meetings.length})</div>
+        ${summary.new_meetings.map(r => `
+          <div class="wa-row">
+            <span class="wa-badge wa-badge-meeting">Acta</span>
+            <span class="wa-name">${r.entity_name || '—'}</span>
+          </div>`).join('')}
+      </div>`);
+    }
+
+    return sections.length ? sections.join('') : `<div style="color:#64748b;font-size:.82rem;text-align:center;padding:1rem">Sin actividad esta semana</div>`;
+  }
+
+  async function showWeeklyPanel() {
+    if (!isThursdayAfter10()) return;
+    if (alreadyShownToday()) return;
+
+    let summary;
+    try {
+      const res = await api('GET', '/api/activity/weekly');
+      if (!res.ok) return;
+      summary = res.summary;
+    } catch(e) { return; }
+
+    markShown();
+
+    // Inject styles
+    if (!document.getElementById('wa-styles')) {
+      const st = document.createElement('style');
+      st.id = 'wa-styles';
+      st.textContent = `
+        #wa-overlay { position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9000;display:flex;align-items:center;justify-content:center; }
+        #wa-panel { background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.18);width:480px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column;overflow:hidden; }
+        #wa-panel-head { background:#1f4e79;color:#fff;padding:1rem 1.25rem;display:flex;align-items:center;justify-content:space-between;flex-shrink:0; }
+        #wa-panel-head h3 { font-size:.92rem;font-weight:700;margin:0; }
+        #wa-panel-head span { font-size:.72rem;opacity:.8; }
+        #wa-panel-body { overflow-y:auto;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:.75rem; }
+        #wa-panel-foot { padding:.75rem 1.25rem;border-top:1px solid #e5e9f0;display:flex;justify-content:flex-end;flex-shrink:0; }
+        #wa-btn-close { padding:.4rem 1.1rem;border-radius:7px;border:none;background:#3b7dd8;color:#fff;cursor:pointer;font-size:.8rem;font-weight:600; }
+        .wa-section { display:flex;flex-direction:column;gap:.35rem; }
+        .wa-section-title { font-size:.72rem;font-weight:700;color:#1a1a2e;padding-bottom:.2rem;border-bottom:1px solid #f0f2f5; }
+        .wa-row { display:flex;align-items:center;gap:.5rem;padding:.2rem 0; }
+        .wa-badge { font-size:.58rem;font-weight:700;padding:.1rem .35rem;border-radius:4px;text-transform:uppercase;white-space:nowrap; }
+        .wa-badge-company  { background:#dbeafe;color:#1d4ed8; }
+        .wa-badge-project  { background:#d1fae5;color:#065f46; }
+        .wa-badge-opportunity,.wa-badge-new { background:#fef3c7;color:#92400e; }
+        .wa-badge-upd      { background:#e0e7ff;color:#3730a3; }
+        .wa-badge-meeting  { background:#ede9fe;color:#6d28d9; }
+        .wa-name  { font-size:.78rem;color:#1a1a2e;flex:1; }
+        .wa-arrow { font-size:.72rem;color:#64748b;white-space:nowrap; }
+      `;
+      document.head.appendChild(st);
+    }
+
+    // Build panel
+    const overlay = document.createElement('div');
+    overlay.id = 'wa-overlay';
+    const week = (() => {
+      const now = new Date();
+      const d = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+      const day = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - day);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      const wn = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+      return `W${wn} · ${now.getFullYear()}`;
+    })();
+
+    overlay.innerHTML = `
+      <div id="wa-panel">
+        <div id="wa-panel-head">
+          <h3>📊 Resumen semanal BBL</h3>
+          <span>${week}</span>
+        </div>
+        <div id="wa-panel-body">${buildHTML(summary)}</div>
+        <div id="wa-panel-foot">
+          <button id="wa-btn-close" onclick="document.getElementById('wa-overlay').remove()">Cerrar</button>
+        </div>
+      </div>`;
+
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  }
+
+  // Esperar a que el usuario esté autenticado (el token se guarda en localStorage)
+  window.addEventListener('load', () => {
+    setTimeout(showWeeklyPanel, 3000); // 3s después de cargar para dar tiempo al login
+  });
+})();
 </script>
 </body>
 </html>
