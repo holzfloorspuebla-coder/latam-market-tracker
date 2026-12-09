@@ -27,6 +27,8 @@ app.use("/api/profiles",     require("./routes/profiles"));
 app.use("/api/meetings",     require("./routes/meetings"));
 // Activity log (resumen semanal)
 app.use("/api/activity",     require("./routes/activity"));
+// Kanban: cambio de fase del pipeline (solo pipeline_stage)
+app.use("/api/pipeline",     require("./routes/pipeline"));
 
 // ── Audit log (admin only) ────────────────────────────────────────────────
 const { requireAuth, requireRole } = require("./middleware/auth");
