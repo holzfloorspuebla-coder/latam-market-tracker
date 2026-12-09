@@ -184,6 +184,31 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
 .btn-xs { font-size: .65rem; padding: .15rem .4rem; border-radius: 4px; border: 1px solid var(--border); background: none; color: var(--muted); cursor: pointer; }
 .btn-xs:hover { border-color: var(--danger); color: var(--danger); }
 
+/* ── Contactos: etiqueta principal + ficha ──────────────────────────────────── */
+.star-badge {
+  display:inline-block; font-size:.58rem; font-weight:700; letter-spacing:.05em; padding:.1rem .4rem;
+  border-radius:4px; background:#fef3c7; color:#92400e; margin-left:.4rem; text-transform:uppercase; vertical-align:middle;
+}
+.cf-overlay { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:9500; display:flex; align-items:center; justify-content:center; }
+.cf-box { background:#fff; border-radius:12px; width:460px; max-width:94vw; max-height:90vh; overflow:auto; box-shadow:0 10px 40px rgba(0,0,0,.2); }
+.cf-head { padding:1rem 1.25rem .6rem; display:flex; align-items:flex-start; gap:.75rem; }
+.cf-avatar { width:42px; height:42px; border-radius:50%; background:#dbeafe; color:#1d4ed8; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.cf-head h3 { font-size:1rem; line-height:1.25; margin:0; }
+.cf-sub { font-size:.74rem; color:#64748b; margin-top:.1rem; }
+.cf-close { margin-left:auto; border:none; background:none; font-size:1.1rem; cursor:pointer; color:#888; }
+.cf-rows { padding:.3rem 1.25rem .6rem; }
+.cf-row { display:flex; gap:.75rem; padding:.42rem 0; border-bottom:1px solid #f3f4f7; font-size:.8rem; }
+.cf-row:last-child { border-bottom:none; }
+.cf-k { width:96px; flex-shrink:0; color:#8a94a6; font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; padding-top:.1rem; }
+.cf-v { white-space:pre-wrap; word-break:break-word; }
+.cf-v a { color:#3b7dd8; text-decoration:none; }
+.cf-empty { color:#b6bcc8; }
+.cf-actions { padding:.8rem 1.25rem 1rem; border-top:1px solid #eef0f4; display:flex; gap:.5rem; flex-wrap:wrap; }
+.cf-actions button { padding:.4rem .8rem; font-size:.76rem; border-radius:7px; border:1px solid #dde1e8; background:#fff; cursor:pointer; }
+.cf-actions .cf-primary { border-color:#d97706; color:#92400e; background:#fffbeb; font-weight:600; }
+.cf-actions .cf-primary[disabled] { opacity:.55; cursor:default; }
+.cf-actions .cf-del { margin-left:auto; border-color:#f5a3a3; color:#c0392b; }
+
 /* ── Kanban ─────────────────────────────────────────────────────────────────── */
 #crm-panel-kanban { display:flex; }
 .kb-col {
@@ -2263,12 +2288,12 @@ function openModal(type, ctxA, ctxB) {
         <div class="form-row"><label>Dirección</label><input id="f-addr1" type="text" value="${r.address1||''}"></div>
         <div class="form-row"><label>Multi-site</label><input id="f-multisite" type="text" value="${r.multi_site||''}"></div>
         <div class="form-grid2">
-          <div class="form-row"><label>Contacto principal</label><input id="f-contact" type="text" value="${r.contact_name||''}"></div>
-          <div class="form-row"><label>Cargo</label><input id="f-title" type="text" value="${r.contact_title||''}"></div>
+          <div class="form-row"><label>Contacto principal</label><input id="f-contact" type="text" value="${escAttr(primaryContactOf(r.id).name)}"></div>
+          <div class="form-row"><label>Cargo</label><input id="f-title" type="text" value="${escAttr(primaryContactOf(r.id).title)}"></div>
         </div>
         <div class="form-grid2">
-          <div class="form-row"><label>Tel. contacto</label><input id="f-cphone" type="text" value="${r.contact_phone||''}"></div>
-          <div class="form-row"><label>Email</label><input id="f-email" type="email" value="${r.contact_email||''}"></div>
+          <div class="form-row"><label>Tel. contacto</label><input id="f-cphone" type="text" value="${escAttr(primaryContactOf(r.id).phone)}"></div>
+          <div class="form-row"><label>Email</label><input id="f-email" type="email" value="${escAttr(primaryContactOf(r.id).email)}"></div>
         </div>
         <div class="form-row"><label>Marcas / productos</label><input id="f-brands" type="text" value="${r.brands||''}"></div>
         <div class="form-row"><label>Sitio web</label><input id="f-website" type="url" value="${r.website||''}"></div>
@@ -2309,7 +2334,8 @@ function openModal(type, ctxA, ctxB) {
           <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" placeholder="@usuario"></div>
         </div>
         <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" placeholder="+502 1234 5678"></div>
-        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>`;
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>
+        <label style="display:flex;align-items:center;gap:.4rem;font-size:.78rem;margin-top:.25rem"><input type="checkbox" id="f-primary"> Contacto principal de la empresa</label>`;
       })()
     },
     'meeting-new': {
@@ -2406,7 +2432,8 @@ function openModal(type, ctxA, ctxB) {
           <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" value="${r.instagram||''}" placeholder="@usuario"></div>
         </div>
         <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" value="${r.whatsapp||''}" placeholder="+502 1234 5678"></div>
-        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${r.notes||''}</textarea></div>`;
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${r.notes||''}</textarea></div>
+        <label style="display:flex;align-items:center;gap:.4rem;font-size:.78rem;margin-top:.25rem"><input type="checkbox" id="f-primary" ${r.is_primary ? 'checked disabled' : ''}> Contacto principal de la empresa</label>`;
       })()
     },
     sales: {
@@ -2698,6 +2725,7 @@ async function saveModal() {
     };
     if (!payload.name) { alert('El nombre de la empresa es obligatorio.'); return; }
     const createdCompany = await api('POST', '/api/companies', payload);
+    await saveMainContactFromForm(createdCompany && createdCompany.id);
     await kbApplyStage('company', createdCompany && createdCompany.id);
     await loadCRM();
   } else if (modalType === 'company-edit') {
@@ -2724,7 +2752,8 @@ async function saveModal() {
       notes:            v('f-notes'),
     };
     if (!payload.name) { alert('El nombre de la empresa es obligatorio.'); return; }
-    await api('PUT', `/api/companies/${selectedCompanyId}`, payload);
+    const savedCompany = await api('PUT', `/api/companies/${selectedCompanyId}`, payload);
+    if (savedCompany) await saveMainContactFromForm(selectedCompanyId);
     await loadCRM();
     if (selectedCompanyId) selectCompany(selectedCompanyId);
   } else if (modalType === 'contact-new') {
@@ -2738,6 +2767,7 @@ async function saveModal() {
       instagram:  v('f-instagram'),
       whatsapp:   v('f-whatsapp'),
       notes:      v('f-notes'),
+      is_primary: !!(g('f-primary') && g('f-primary').checked),
     };
     if (!payload.company_id) { alert('Selecciona una empresa.'); return; }
     if (!payload.name) { alert('El nombre del contacto es obligatorio.'); return; }
@@ -2755,6 +2785,8 @@ async function saveModal() {
       instagram:  v('f-instagram'),
       whatsapp:   v('f-whatsapp'),
       notes:      v('f-notes'),
+      // solo se envía si se marcó ahora (la casilla va bloqueada cuando ya es principal)
+      is_primary: (g('f-primary') && g('f-primary').checked && !g('f-primary').disabled) ? true : undefined,
     };
     if (!payload.name) { alert('El nombre del contacto es obligatorio.'); return; }
     await api('PUT', `/api/contacts/${modalCtx.a.id}`, payload);
@@ -3117,16 +3149,132 @@ function renderContactsTable(rows) {
   const tbody = document.getElementById('crm-contacts-tbody');
   if (!rows.length) { tbody.innerHTML = `<tr><td colspan="7" class="crm-empty">Sin resultados</td></tr>`; return; }
   tbody.innerHTML = rows.map(r => `
-    <tr>
-      <td style="font-weight:600">${r.name}</td>
-      <td style="color:#3b7dd8;cursor:pointer" onclick="goToCompany(${r.company_id})">${r.company_name}</td>
-      <td>${r.company_country || '—'}</td>
-      <td>${r.title || '—'}</td>
-      <td>${r.email ? `<a href="mailto:${r.email}" style="color:#3b7dd8">${r.email}</a>` : '—'}</td>
-      <td>${r.phone || '—'}</td>
-      <td><button style="border:none;background:none;cursor:pointer;color:#c0392b;font-size:.85rem"
-          onclick="deleteContact(${r.id})">🗑</button></td>
+    <tr style="cursor:pointer" onclick="openContactFicha(${r.id})">
+      <td style="font-weight:600">${escHtml(r.name)}${r.is_primary ? STAR_BADGE : ''}</td>
+      <td style="color:#3b7dd8;cursor:pointer" onclick="event.stopPropagation();goToCompany(${r.company_id})">${escHtml(r.company_name)}</td>
+      <td>${escHtml(r.company_country) || '—'}</td>
+      <td>${escHtml(r.title) || '—'}</td>
+      <td>${r.email ? `<a href="mailto:${escAttr(r.email)}" style="color:#3b7dd8" onclick="event.stopPropagation()">${escHtml(r.email)}</a>` : '—'}</td>
+      <td>${escHtml(r.phone) || '—'}</td>
+      <td style="white-space:nowrap">
+        <button title="Editar contacto" style="border:1px solid #dde1e8;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.7rem;cursor:pointer"
+          onclick="event.stopPropagation();openContactEdit(${r.id})">✏️</button>
+        <button title="Eliminar contacto" style="border:1px solid #f5a3a3;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.7rem;cursor:pointer;color:#c0392b"
+          onclick="event.stopPropagation();deleteContact(${r.id})">🗑</button>
+      </td>
     </tr>`).join('');
+}
+
+// ── Contactos: principal, ficha y edición ───────────────────────────────────
+const STAR_BADGE = '<span class="star-badge">★ Principal</span>';
+
+function primaryContactOf(companyId) {
+  return contactsData.find(c => c.company_id == companyId && c.is_primary) || {};
+}
+
+function openContactEdit(id) {
+  const c = contactsData.find(x => x.id === id);
+  if (c) openModal('contact-edit', c);
+}
+
+// Refresca el panel de empresa solo si está abierto
+function refreshCompanyPanelIfOpen() {
+  const dp = document.getElementById('crm-detail-panel');
+  if (selectedCompanyId && dp && dp.style.display !== 'none') selectCompany(selectedCompanyId);
+}
+
+function closeContactFicha() {
+  const el = document.getElementById('contact-ficha');
+  if (el) el.remove();
+}
+
+function openContactFicha(id) {
+  const c = contactsData.find(x => x.id === id);
+  if (!c) return;
+  closeContactFicha();
+  const ini  = String(c.name || '?').split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  const link = u => /^https?:\/\//i.test(u) ? u : 'https://' + u;
+  const row  = (k, v) => `<div class="cf-row"><div class="cf-k">${k}</div><div class="cf-v">${v || '<span class="cf-empty">—</span>'}</div></div>`;
+  const ov = document.createElement('div');
+  ov.id = 'contact-ficha';
+  ov.className = 'cf-overlay';
+  ov.innerHTML = `
+    <div class="cf-box">
+      <div class="cf-head">
+        <div class="cf-avatar">${escHtml(ini)}</div>
+        <div>
+          <h3>${escHtml(c.name)}${c.is_primary ? ' ' + STAR_BADGE : ''}</h3>
+          <div class="cf-sub">${escHtml([c.title, c.company_name].filter(Boolean).join(' · '))}</div>
+        </div>
+        <button class="cf-close" onclick="closeContactFicha()">✕</button>
+      </div>
+      <div class="cf-rows">
+        ${row('Empresa',   escHtml(c.company_name))}
+        ${row('País',      escHtml(c.company_country))}
+        ${row('Cargo',     escHtml(c.title))}
+        ${row('Email',     c.email ? `<a href="mailto:${escAttr(c.email)}">${escHtml(c.email)}</a>` : '')}
+        ${row('Teléfono',  escHtml(c.phone))}
+        ${row('WhatsApp',  escHtml(c.whatsapp))}
+        ${row('LinkedIn',  c.linkedin ? `<a href="${escAttr(link(c.linkedin))}" target="_blank" rel="noopener">${escHtml(c.linkedin)}</a>` : '')}
+        ${row('Instagram', escHtml(c.instagram))}
+        ${row('Notas',     escHtml(c.notes))}
+      </div>
+      <div class="cf-actions">
+        <button onclick="contactFichaEdit(${c.id})">✏️ Editar</button>
+        <button class="cf-primary" ${c.is_primary ? 'disabled' : ''} onclick="contactMakePrimary(${c.id})">${c.is_primary ? '★ Es el contacto principal' : '★ Convertir en principal'}</button>
+        <button class="cf-del" onclick="contactFichaDelete(${c.id})">🗑 Eliminar</button>
+      </div>
+    </div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) closeContactFicha(); });
+  document.body.appendChild(ov);
+}
+
+function contactFichaEdit(id) {
+  const c = contactsData.find(x => x.id === id);
+  if (!c) return;
+  closeContactFicha();
+  openModal('contact-edit', c);
+}
+
+async function contactMakePrimary(id) {
+  const res = await api('PATCH', `/api/contacts/${id}/primary`);
+  if (!res) { alert('No se pudo cambiar el contacto principal.'); return; }
+  await loadCRM();
+  refreshCompanyPanelIfOpen();
+  openContactFicha(id);
+}
+
+async function contactFichaDelete(id) {
+  if (!confirm('¿Eliminar este contacto?')) return;
+  await api('DELETE', `/api/contacts/${id}`);
+  closeContactFicha();
+  await loadCRM();
+  refreshCompanyPanelIfOpen();
+}
+
+// Guarda el "Contacto principal" escrito en el formulario de empresa como contacto real
+async function saveMainContactFromForm(companyId) {
+  const val  = id => (document.getElementById(id)?.value || '').trim();
+  const name = val('f-contact');
+  if (!companyId || !name) return;
+  // 1) el principal actual; 2) si no hay, un contacto de la empresa con ese mismo nombre (evita duplicar)
+  const current = contactsData.find(c => c.company_id == companyId && c.is_primary);
+  const target  = current || contactsData.find(c => c.company_id == companyId && norm(c.name) === norm(name));
+  let res;
+  if (target) {
+    res = await api('PUT', `/api/contacts/${target.id}`, {
+      name, title: val('f-title'), phone: val('f-cphone'), email: val('f-email'),
+      linkedin: target.linkedin || '', instagram: target.instagram || '',
+      whatsapp: target.whatsapp || '', notes: target.notes || '',
+      is_primary: current ? undefined : true,
+    });
+  } else {
+    res = await api('POST', '/api/contacts', {
+      company_id: companyId, name, title: val('f-title'), phone: val('f-cphone'),
+      email: val('f-email'), is_primary: true,
+    });
+  }
+  if (!res) alert('La empresa se guardó, pero no se pudo guardar el contacto principal.');
 }
 
 async function selectCompany(id) {
@@ -3140,10 +3288,10 @@ async function selectCompany(id) {
     const field = (label, val) => val ? `<div class="crm-detail-row"><span class="crm-detail-label">${label}</span><span class="crm-detail-value">${val}</span></div>` : '';
     const card  = (title, content) => `<div class="crm-detail-card"><div class="crm-detail-card-title">${title}</div>${content}</div>`;
     const contactsHtml = (r.contacts||[]).length
-      ? (r.contacts||[]).map(c => `
+      ? [...(r.contacts||[])].sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0)).map(c => `
           <div style="display:flex;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid #f0f2f5">
             <div style="flex:1">
-              <div style="font-weight:600;font-size:.8rem">${c.name}</div>
+              <div style="font-weight:600;font-size:.8rem;cursor:pointer" onclick="openContactFicha(${c.id})">${escHtml(c.name)}${c.is_primary ? STAR_BADGE : ''}</div>
               <div style="font-size:.7rem;color:#888">${[c.title,c.email,c.phone].filter(Boolean).join(' · ')}</div>
             </div>
             <button onclick="openModal('contact-edit',${JSON.stringify(c).replace(/"/g,'&quot;')})"
