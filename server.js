@@ -25,6 +25,8 @@ app.use("/api/contacts",     require("./routes/contacts"));
 app.use("/api/opportunities",require("./routes/opportunities"));
 app.use("/api/profiles",     require("./routes/profiles"));
 app.use("/api/meetings",     require("./routes/meetings"));
+// Activity log (resumen semanal)
+app.use("/api/activity",     require("./routes/activity"));
 
 // ── Audit log (admin only) ────────────────────────────────────────────────
 const { requireAuth, requireRole } = require("./middleware/auth");
