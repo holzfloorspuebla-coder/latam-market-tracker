@@ -948,7 +948,7 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
     <div id="view-crm" class="view" style="flex-direction:column;overflow:hidden;background:#f5f6f8">
 
       <!-- CRM header -->
-      <div style="padding:.75rem 1.25rem;border-bottom:1px solid #dde1e8;background:#fff;display:flex;align-items:center;gap:.75rem;flex-shrink:0">
+      <div style="position:relative;padding:.75rem 1.25rem;border-bottom:1px solid #dde1e8;background:#fff;display:flex;align-items:center;gap:.75rem;flex-shrink:0">
         <!-- Tabs -->
         <div style="display:flex;border:1px solid #dde1e8;border-radius:8px;overflow:hidden">
           <button id="crm-tab-companies" onclick="switchCRMTab('companies')"
@@ -964,6 +964,17 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
         <select id="crm-country-sel" style="padding:.4rem .6rem;border-radius:7px;border:1px solid #dde1e8;background:#f9fafb;color:#1a1a2e;font-size:.78rem;width:150px" onchange="filterCRM()">
           <option value="">Todos los países</option>
         </select>
+        <div id="rep-wrap" style="position:relative">
+          <button id="rep-btn" onclick="toggleRepPop(event)"
+            style="padding:.4rem .9rem;font-size:.75rem;border-radius:7px;border:1px solid #1F4E79;background:#fff;color:#1F4E79;cursor:pointer;white-space:nowrap;font-weight:600">⬇️ Reporte BBL</button>
+          <div id="rep-pop" style="display:none;position:absolute;right:0;top:calc(100% + 8px);width:290px;background:#fff;border:1px solid #dde1e8;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:.9rem;z-index:50">
+            <div style="font-weight:700;font-size:.85rem;color:#1a1a2e;margin-bottom:.3rem">Reporte semanal BBL</div>
+            <div style="font-size:.72rem;color:#666;margin-bottom:.7rem">Excel de 5 hojas (EN / 中文) con las oportunidades de la semana elegida.</div>
+            <label style="font-size:.7rem;color:#555;display:block;margin-bottom:.2rem">Semana</label>
+            <select id="rep-week" style="width:100%;padding:.4rem .5rem;border-radius:7px;border:1px solid #dde1e8;font-size:.78rem;margin-bottom:.7rem"><option value="">Semana actual</option></select>
+            <button id="rep-dl" onclick="repDownload()" style="width:100%;padding:.5rem;border:none;border-radius:7px;background:#1F4E79;color:#fff;font-weight:600;font-size:.78rem;cursor:pointer">Descargar Excel</button>
+          </div>
+        </div>
         <button id="crm-btn-new" onclick="openModal('company-new')"
           style="padding:.4rem .9rem;font-size:.75rem;border-radius:7px;border:none;background:#3b7dd8;color:#fff;cursor:pointer;white-space:nowrap;font-weight:600">+ Nueva empresa</button>
       </div>
@@ -1022,7 +1033,7 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
             </div>
             <button onclick="openCRMEdit()"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #dde1e8;background:#fff;cursor:pointer">✏️ Editar</button>
-            <a id="btn-export-ficha" href="#"
+            <a id="btn-export-ficha" href="#" onclick="event.preventDefault();downloadAuthed('/api/companies/'+selectedCompanyId+'/export','Ficha.xlsx')"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #27ae60;color:#27ae60;background:#fff;cursor:pointer;text-decoration:none">⬇️ Ficha</a>
             <button onclick="openModal('meeting-new', selectedCompanyId)"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #3b7dd8;color:#3b7dd8;background:#fff;cursor:pointer">📋 Nueva acta</button>
@@ -3284,7 +3295,6 @@ async function selectCompany(id) {
     const r = await api('GET', `/api/companies/${id}`);
     document.getElementById('crm-d-name').textContent    = r.name;
     document.getElementById('crm-d-country').textContent = [r.city, r.state_region, r.country].filter(Boolean).join(', ');
-    document.getElementById('btn-export-ficha').href = `/api/companies/${id}/export`;
     const field = (label, val) => val ? `<div class="crm-detail-row"><span class="crm-detail-label">${label}</span><span class="crm-detail-value">${val}</span></div>` : '';
     const card  = (title, content) => `<div class="crm-detail-card"><div class="crm-detail-card-title">${title}</div>${content}</div>`;
     const contactsHtml = (r.contacts||[]).length
@@ -3347,7 +3357,7 @@ async function selectCompany(id) {
                 <div style="font-weight:600;font-size:.78rem">${String(a.meeting_date).slice(0,10)}</div>
                 <div style="font-size:.68rem;color:#888">${a.location || '—'}</div>
               </div>
-              <a href="/api/meetings/${a.id}/export" target="_blank"
+              <a href="#" onclick="event.preventDefault();downloadAuthed('/api/meetings/${a.id}/export','Acta.xlsx')"
                 style="border:1px solid #dde1e8;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.62rem;cursor:pointer;text-decoration:none;color:#1a1a2e" title="Exportar Excel">⬇️ Excel</a>
               <button onclick="deleteMeeting(${a.id},${id})"
                 style="border:1px solid #f5a3a3;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.62rem;cursor:pointer;color:#c0392b">🗑</button>
@@ -3558,7 +3568,7 @@ async function deleteOpp(id) {
 function downloadWeeklyReport() {
   var week = document.getElementById('opp-week-sel') ? document.getElementById('opp-week-sel').value : '';
   var url = week ? '/api/opportunities/export/weekly?week=' + encodeURIComponent(week) : '/api/opportunities/export/weekly';
-  window.open(url, '_blank');
+  downloadAuthed(url, 'BBL_WeeklyReport.xlsx');
 }
 
 // ── Fichas de cliente ─────────────────────────────────────────────────────
@@ -3577,7 +3587,7 @@ async function loadProfiles() {
       '<td>' + (r.business_type || '—') + '</td>' +
       '<td style="font-size:.8rem">' + (r.contact_info || '—') + '</td>' +
       '<td>' + (r.prepared_by || '—') + '</td>' +
-      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="window.open(\'/api/profiles/' + r.id + '/export\',\'_blank\')">⬇️ Excel</button>' +
+      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="downloadAuthed(\'/api/profiles/' + r.id + '/export\',\'Ficha.xlsx\')">⬇️ Excel</button>' +
       ' <button class="btn" style="padding:3px 10px;font-size:.8rem;background:#dc3545;color:#fff" onclick="deleteProfile(' + r.id + ')">🗑</button></td>' +
       '</tr>';
   }).join('');
@@ -3615,7 +3625,7 @@ async function loadMeetings() {
       '<td>' + (r.subject || '—') + '</td>' +
       '<td>' + (r.format || '—') + '</td>' +
       '<td>' + (r.recorder || '—') + '</td>' +
-      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="window.open(\'/api/meetings/' + r.id + '/export\',\'_blank\')">⬇️ Excel</button>' +
+      '<td><button class="btn" style="padding:3px 10px;font-size:.8rem" onclick="downloadAuthed(\'/api/meetings/' + r.id + '/export\',\'Acta.xlsx\')">⬇️ Excel</button>' +
       ' <button class="btn" style="padding:3px 10px;font-size:.8rem;background:#dc3545;color:#fff" onclick="deleteMeeting(' + r.id + ')">🗑</button></td>' +
       '</tr>';
   }).join('');
@@ -3797,6 +3807,54 @@ async function loadMeetings() {
     setTimeout(showWeeklyPanel, 3000); // 3s después de cargar para dar tiempo al login
   });
 })();
+
+// ── Descargas autenticadas (envían el token) ─────────────────────────────
+async function downloadAuthed(url, fallbackName) {
+  try {
+    const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
+    if (res.status === 401) { doLogout(); return; }
+    if (!res.ok) { alert('No se pudo descargar (error ' + res.status + ')'); return; }
+    let name = fallbackName;
+    const cd = res.headers.get('Content-Disposition') || '';
+    const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+    if (m) { try { name = decodeURIComponent(m[1]); } catch (e) { name = m[1]; } }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { alert('Error de red al descargar: ' + e.message); }
+}
+
+// ── Botón Reporte BBL (cabecera CRM) ─────────────────────────────────────
+let repWeeksLoaded = false;
+async function toggleRepPop(ev) {
+  ev.stopPropagation();
+  const pop = document.getElementById('rep-pop');
+  const open = pop.style.display === 'none';
+  pop.style.display = open ? 'block' : 'none';
+  if (open && !repWeeksLoaded) {
+    const weeks = await api('GET', '/api/opportunities/weeks');
+    if (Array.isArray(weeks)) {
+      const sel = document.getElementById('rep-week');
+      weeks.forEach(w => { const o = document.createElement('option'); o.value = w; o.textContent = w; sel.appendChild(o); });
+      repWeeksLoaded = true;
+    }
+  }
+}
+async function repDownload() {
+  const w = document.getElementById('rep-week').value;
+  const btn = document.getElementById('rep-dl');
+  btn.disabled = true; btn.textContent = 'Generando…';
+  await downloadAuthed(w ? '/api/opportunities/export/weekly?week=' + encodeURIComponent(w) : '/api/opportunities/export/weekly', 'BBL_WeeklyReport.xlsx');
+  btn.disabled = false; btn.textContent = 'Descargar Excel';
+  document.getElementById('rep-pop').style.display = 'none';
+}
+document.addEventListener('click', function (e) {
+  const wrap = document.getElementById('rep-wrap');
+  if (wrap && !wrap.contains(e.target)) document.getElementById('rep-pop').style.display = 'none';
+});
 </script>
 </body>
 </html>
