@@ -29,6 +29,8 @@ app.use("/api/meetings",     require("./routes/meetings"));
 app.use("/api/activity",     require("./routes/activity"));
 // Kanban: cambio de fase del pipeline (solo pipeline_stage)
 app.use("/api/pipeline",     require("./routes/pipeline"));
+// Excel: exportar / importar el CRM (formato Leads-Latin.xlsx)
+app.use("/api/excel",        require("./routes/excel-sync"));
 
 // ── Audit log (admin only) ────────────────────────────────────────────────
 const { requireAuth, requireRole } = require("./middleware/auth");
