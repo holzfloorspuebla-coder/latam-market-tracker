@@ -2334,7 +2334,7 @@ function openModal(type, ctxA, ctxB) {
         const compName = (ctxA && ctxA.company_name) || '';
         const compOpts = companiesData.map(c => `<option value="${c.id}"${c.id==compId?' selected':''}>${c.name}</option>`).join('');
         return `
-        <div class="form-row"><label>Empresa *</label><select id="f-company-id"><option value="">—</option>${compOpts}</select></div>
+        ${companyPickerHtml(compId)}
         <div class="form-grid2">
           <div class="form-row"><label>Nombre *</label><input id="f-name" type="text"></div>
           <div class="form-row"><label>Cargo</label><input id="f-title" type="text"></div>
@@ -2432,7 +2432,7 @@ function openModal(type, ctxA, ctxB) {
         const r = ctxA || {};
         const compOpts = companiesData.map(c => `<option value="${c.id}"${c.id==r.company_id?' selected':''}>${c.name}</option>`).join('');
         return `
-        <div class="form-row"><label>Empresa *</label><select id="f-company-id"><option value="">—</option>${compOpts}</select></div>
+        ${companyPickerHtml(r.company_id)}
         <div class="form-grid2">
           <div class="form-row"><label>Nombre *</label><input id="f-name" type="text" value="${r.name||''}"></div>
           <div class="form-row"><label>Cargo</label><input id="f-title" type="text" value="${r.title||''}"></div>
@@ -3925,6 +3925,72 @@ async function impApply() {
   alert(`Importación lista:\n• Empresas creadas: ${r.created}\n• Empresas actualizadas: ${r.updated}\n• Contactos creados: ${r.contactsCreated}\n• Notas agregadas: ${r.notesAdded}`);
   if (typeof loadCRM === 'function') loadCRM();
 }
+
+// ── Selector de empresa con búsqueda dinámica ────────────────────────────
+function companyPickerHtml(selId) {
+  const c = selId ? companiesData.find(x => String(x.id) === String(selId)) : null;
+  return `<div class="form-row" id="cp-wrap" style="position:relative"><label>Empresa *</label>
+    <input type="hidden" id="f-company-id" value="${c ? c.id : ''}">
+    <div id="cp-chip" style="display:${c ? 'inline-flex' : 'none'};gap:.5rem;align-items:center;background:#e8f0fb;border:1px solid #b9d0f2;border-radius:8px;padding:.45rem .7rem;font-size:.85rem">
+      <span id="cp-chip-txt">${c ? '🏢 ' + escHtml(c.name) + (c.country ? ' <small style="color:#888">' + escHtml(c.country) + '</small>' : '') : ''}</span>
+      <a href="#" onclick="event.preventDefault();cpClear()" style="color:#c0392b;font-weight:700;text-decoration:none" title="Cambiar empresa">✕</a></div>
+    <input id="cp-input" type="text" autocomplete="off" placeholder="Escribe para buscar empresa…" style="display:${c ? 'none' : 'block'}" oninput="cpFilter()" onfocus="cpFilter()">
+    <div id="cp-dd" style="display:none;position:absolute;left:0;right:0;top:100%;z-index:60;background:#fff;border:1px solid #dde1e8;border-radius:8px;box-shadow:0 6px 16px rgba(0,0,0,.15);max-height:240px;overflow:auto;font-size:.82rem"></div>
+    <div id="cp-new" style="display:none;margin-top:.4rem;background:#f0f8f2;border:1px solid #cde9d6;border-radius:8px;padding:.6rem">
+      <div style="font-weight:700;font-size:.8rem;margin-bottom:.3rem">Nueva empresa</div>
+      <div class="form-grid2"><div class="form-row"><label>Nombre *</label><input id="cp-n-name" type="text"></div>
+      <div class="form-row"><label>País</label><input id="cp-n-country" type="text"></div></div>
+      <div class="form-row"><label>Ciudad</label><input id="cp-n-city" type="text"></div>
+      <div style="text-align:right"><button type="button" class="btn" onclick="cpNewCancel()">Cancelar</button> <button type="button" class="btn" id="cp-n-ok" style="background:#27ae60;color:#fff;border:none" onclick="cpNewSave()">Crear y seleccionar</button></div>
+    </div></div>`;
+}
+function cpFilter() {
+  const q = norm(document.getElementById('cp-input').value);
+  const dd = document.getElementById('cp-dd');
+  const list = (q ? companiesData.filter(c => norm(c.name).includes(q)) : companiesData).slice(0, 30);
+  const raw = document.getElementById('cp-input').value.trim();
+  dd.innerHTML = list.map(c => `<div class="cp-opt" data-id="${c.id}" style="padding:.45rem .7rem;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between;cursor:pointer" onmousedown="cpPick(${c.id})" onmouseover="this.style.background='#e8f0fb'" onmouseout="this.style.background=''"><span>${escHtml(c.name)}</span><small style="color:#888">${escHtml(c.country || '')}</small></div>`).join('')
+    + (q && !list.length ? '<div style="padding:.45rem .7rem;color:#888">Sin coincidencias</div>' : '')
+    + `<div style="padding:.5rem .7rem;background:#f0f8f2;color:#27ae60;font-weight:600;cursor:pointer" onmousedown="cpNewOpen()">＋ Crear empresa nueva${raw ? ' "' + escHtml(raw) + '"' : ''}</div>`;
+  dd.style.display = 'block';
+}
+function cpPick(id) {
+  const c = companiesData.find(x => String(x.id) === String(id)); if (!c) return;
+  document.getElementById('f-company-id').value = c.id;
+  document.getElementById('cp-chip-txt').innerHTML = '🏢 ' + escHtml(c.name) + (c.country ? ' <small style="color:#888">' + escHtml(c.country) + '</small>' : '');
+  document.getElementById('cp-chip').style.display = 'inline-flex';
+  document.getElementById('cp-input').style.display = 'none';
+  document.getElementById('cp-dd').style.display = 'none';
+  document.getElementById('cp-new').style.display = 'none';
+}
+function cpClear() {
+  document.getElementById('f-company-id').value = '';
+  document.getElementById('cp-chip').style.display = 'none';
+  const i = document.getElementById('cp-input'); i.style.display = 'block'; i.value = ''; i.focus(); cpFilter();
+}
+function cpNewOpen() {
+  document.getElementById('cp-dd').style.display = 'none';
+  document.getElementById('cp-new').style.display = 'block';
+  document.getElementById('cp-n-name').value = document.getElementById('cp-input').value.trim();
+  document.getElementById('cp-n-name').focus();
+}
+function cpNewCancel() { document.getElementById('cp-new').style.display = 'none'; }
+async function cpNewSave() {
+  const name = document.getElementById('cp-n-name').value.trim();
+  if (!name) { alert('El nombre de la empresa es obligatorio.'); return; }
+  const dup = companiesData.find(c => norm(c.name) === norm(name));
+  if (dup && !confirm('Ya existe una empresa llamada "' + dup.name + '". ¿Crear otra de todas formas?')) { cpPick(dup.id); return; }
+  const btn = document.getElementById('cp-n-ok'); btn.disabled = true;
+  const r = await api('POST', '/api/companies', { name, country: document.getElementById('cp-n-country').value.trim() || null, city: document.getElementById('cp-n-city').value.trim() || null });
+  btn.disabled = false;
+  if (!r || !r.id) { alert('No se pudo crear la empresa.'); return; }
+  companiesData.push(r);
+  cpPick(r.id);
+}
+document.addEventListener('click', function (e) {
+  const w = document.getElementById('cp-wrap'), dd = document.getElementById('cp-dd');
+  if (w && dd && !w.contains(e.target)) dd.style.display = 'none';
+});
 </script>
 </body>
 </html>
