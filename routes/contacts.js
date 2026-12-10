@@ -94,6 +94,8 @@ router.post('/', async (req, res) => {
 // ── PUT /api/contacts/:id ────────────────────────────────────────────────────
 // Actualiza los datos del contacto. is_primary solo se respeta cuando es true
 // (para quitar la marca de principal se designa a otro contacto como principal).
+// Si llega company_id distinto al actual, el contacto se mueve a esa empresa
+// (y pierde la marca de principal, salvo que se pida is_primary=true).
 router.put('/:id', async (req, res) => {
   try {
     const f  = req.body;
@@ -103,24 +105,33 @@ router.put('/:id', async (req, res) => {
     const row = await withTx(async (c) => {
       const cur = await c.query('SELECT company_id FROM contacts WHERE id=$1 FOR UPDATE', [id]);
       if (!cur.rows[0]) return null;
+      const target = f.company_id ? Number(f.company_id) : cur.rows[0].company_id;
+      if (!Number.isInteger(target)) return 'BAD_COMPANY';
+      const moved = target !== cur.rows[0].company_id;
+      if (moved) {
+        const ok = await c.query('SELECT 1 FROM companies WHERE id=$1', [target]);
+        if (!ok.rows[0]) return 'BAD_COMPANY';
+      }
       if (makePrimary) {
         await c.query(
           'UPDATE contacts SET is_primary=false WHERE company_id=$1 AND id<>$2 AND is_primary',
-          [cur.rows[0].company_id, id]
+          [target, id]
         );
       }
       const r = await c.query(
         `UPDATE contacts SET
            name=$1, title=$2, phone=$3, email=$4,
            linkedin=$5, instagram=$6, whatsapp=$7, notes=$8,
-           is_primary = CASE WHEN $9::boolean THEN true ELSE is_primary END
+           company_id=$11,
+           is_primary = CASE WHEN $9::boolean THEN true WHEN $12::boolean THEN false ELSE is_primary END
          WHERE id=$10 RETURNING *`,
         [f.name, f.title, f.phone, f.email,
          f.linkedin, f.instagram, f.whatsapp, f.notes,
-         makePrimary, id]
+         makePrimary, id, target, moved]
       );
       return r.rows[0];
     });
+    if (row === 'BAD_COMPANY') return res.status(400).json({ error: 'Empresa no válida' });
     if (!row) return res.status(404).json({ error: 'Not found' });
     res.json(row);
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
