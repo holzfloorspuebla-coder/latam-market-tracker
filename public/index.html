@@ -2330,25 +2330,28 @@ function openModal(type, ctxA, ctxB) {
     'contact-new': {
       t: 'Nuevo contacto',
       h: (() => {
-        const compId   = (ctxA && ctxA.company_id)   || '';
+        const dup      = (ctxA && ctxA.dup) || null;
+        const compId   = dup ? dup.company_id : ((ctxA && ctxA.company_id)   || '');
         const compName = (ctxA && ctxA.company_name) || '';
+        const dv = k => dup && dup[k] ? escAttr(dup[k]) : '';
         const compOpts = companiesData.map(c => `<option value="${c.id}"${c.id==compId?' selected':''}>${c.name}</option>`).join('');
         return `
+        ${dup ? `<div style="font-size:.75rem;background:#fff8e6;border:1px solid #f0d58a;border-radius:6px;padding:.35rem .6rem;margin-bottom:.5rem">📄 Duplicando a "${escHtml(dup.name)}" — se creará un contacto nuevo al pulsar Guardar</div>` : ''}
         ${companyPickerHtml(compId)}
         <div class="form-grid2">
-          <div class="form-row"><label>Nombre *</label><input id="f-name" type="text"></div>
-          <div class="form-row"><label>Cargo</label><input id="f-title" type="text"></div>
+          <div class="form-row"><label>Nombre *</label><input id="f-name" type="text" value="${dv('name')}"></div>
+          <div class="form-row"><label>Cargo</label><input id="f-title" type="text" value="${dv('title')}"></div>
         </div>
         <div class="form-grid2">
-          <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text"></div>
-          <div class="form-row"><label>Email</label><input id="f-email" type="email"></div>
+          <div class="form-row"><label>Teléfono</label><input id="f-phone" type="text" value="${dv('phone')}"></div>
+          <div class="form-row"><label>Email</label><input id="f-email" type="email" value="${dv('email')}"></div>
         </div>
         <div class="form-grid2">
-          <div class="form-row"><label>LinkedIn</label><input id="f-linkedin" type="url" placeholder="https://linkedin.com/..."></div>
-          <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" placeholder="@usuario"></div>
+          <div class="form-row"><label>LinkedIn</label><input id="f-linkedin" type="url" placeholder="https://linkedin.com/..." value="${dv('linkedin')}"></div>
+          <div class="form-row"><label>Instagram</label><input id="f-instagram" type="text" placeholder="@usuario" value="${dv('instagram')}"></div>
         </div>
-        <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" placeholder="+502 1234 5678"></div>
-        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2"></textarea></div>
+        <div class="form-row"><label>WhatsApp</label><input id="f-whatsapp" type="text" placeholder="+502 1234 5678" value="${dv('whatsapp')}"></div>
+        <div class="form-row"><label>Notas</label><textarea id="f-notes" rows="2">${dup && dup.notes ? escHtml(dup.notes) : ''}</textarea></div>
         <label style="display:flex;align-items:center;gap:.4rem;font-size:.78rem;margin-top:.25rem"><input type="checkbox" id="f-primary"> Contacto principal de la empresa</label>`;
       })()
     },
@@ -2564,7 +2567,25 @@ function closeModal() {
   kbNewStage = null;   // evita que una fase de Kanban se arrastre a otra alta
 }
 
+let modalSaving = false;
 async function saveModal() {
+  if (modalSaving) return;                       // evita guardar dos veces
+  modalSaving = true;
+  const btn = document.getElementById('modal-save');
+  const label = btn ? btn.textContent : 'Guardar';
+  if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+  try {
+    await saveModalInner();
+  } catch (e) {
+    console.error(e);
+    alert('Ocurrió un error al guardar: ' + (e && e.message ? e.message : e) + '\nRevisa el listado antes de volver a intentarlo, por si ya se guardó.');
+  } finally {
+    modalSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
+}
+
+async function saveModalInner() {
   const g = id => document.getElementById(id);
   const v = id => { const el = g(id); return el ? el.value : ''; };
 
@@ -3173,6 +3194,8 @@ function renderContactsTable(rows) {
       <td style="white-space:nowrap">
         <button title="Editar contacto" style="border:1px solid #dde1e8;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.7rem;cursor:pointer"
           onclick="event.stopPropagation();openContactEdit(${r.id})">✏️</button>
+        <button title="Duplicar contacto" style="border:1px solid #b9d0f2;background:#e8f0fb;border-radius:5px;padding:.15rem .4rem;font-size:.7rem;cursor:pointer"
+          onclick="event.stopPropagation();duplicateContact(${r.id})">⧉</button>
         <button title="Eliminar contacto" style="border:1px solid #f5a3a3;background:#fff;border-radius:5px;padding:.15rem .4rem;font-size:.7rem;cursor:pointer;color:#c0392b"
           onclick="event.stopPropagation();deleteContact(${r.id})">🗑</button>
       </td>
@@ -3186,6 +3209,10 @@ function primaryContactOf(companyId) {
   return contactsData.find(c => c.company_id == companyId && c.is_primary) || {};
 }
 
+function duplicateContact(id) {
+  const c = contactsData.find(x => x.id === id);
+  if (c) openModal('contact-new', { dup: c });
+}
 function openContactEdit(id) {
   const c = contactsData.find(x => x.id === id);
   if (c) openModal('contact-edit', c);
