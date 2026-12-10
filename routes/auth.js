@@ -16,10 +16,11 @@ router.post('/login', async (req, res) => {
     if (!user || !bcrypt.compareSync(password, user.password))
       return res.status(401).json({ error: 'Credenciales incorrectas' });
 
+    // Sin expiresIn: el token no vence. La sesión solo se cierra con "Cerrar sesión".
+    // (Revisar esto cuando se agreguen más usuarios.)
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role, name: user.name },
-      process.env.JWT_SECRET,
-      { expiresIn: '8h' }
+      process.env.JWT_SECRET
     );
     res.json({ token, user: { id: user.id, username: user.username, role: user.role, name: user.name } });
   } catch (e) { res.status(500).json({ error: e.message }); }
