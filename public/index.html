@@ -1038,6 +1038,10 @@ body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #dde1e8;background:#fff;cursor:pointer">✏️ Editar</button>
             <a id="btn-export-ficha" href="#" onclick="event.preventDefault();downloadAuthed('/api/companies/'+selectedCompanyId+'/export','Ficha.xlsx')"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #27ae60;color:#27ae60;background:#fff;cursor:pointer;text-decoration:none">⬇️ Ficha</a>
+            <button onclick="openSurvey(selectedCompanyId)"
+              style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #1F4E79;color:#1F4E79;background:#fff;cursor:pointer">📝 Encuesta</button>
+            <button onclick="downloadAuthed('/api/survey/company/'+selectedCompanyId+'/export','BBL_Customer.xlsx')"
+              style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #1F4E79;color:#1F4E79;background:#fff;cursor:pointer">⬇️ Excel BBL</button>
             <button onclick="openModal('meeting-new', selectedCompanyId)"
               style="padding:.25rem .6rem;font-size:.68rem;border-radius:6px;border:1px solid #3b7dd8;color:#3b7dd8;background:#fff;cursor:pointer">📋 Nueva acta</button>
             <button onclick="deleteCRMCompany()"
@@ -3355,6 +3359,7 @@ async function selectCompany(id) {
       : `<div style="color:#aaa;font-size:.75rem;padding:.5rem 0">Sin contactos registrados</div>`;
     const companyName = r.name.replace(/'/g, "\'");
     document.getElementById('crm-d-body').innerHTML = [
+      '<div id="survey-card"></div>',
       card('Empresa', [
         field('Teléfono', r.phone),
         field('Sitio web', r.website ? `<a href="${r.website}" target="_blank" style="color:#3b7dd8">${r.website}</a>` : null),
@@ -3415,6 +3420,7 @@ async function selectCompany(id) {
         } catch(e) { return ''; }
       })(),
     ].join('');
+    surveyCardLoad(id);
     document.getElementById('crm-detail-panel').style.display = 'flex';
   } catch(e) { console.error(e); }
 }
@@ -4031,6 +4037,101 @@ document.addEventListener('click', function (e) {
   const w = document.getElementById('cp-wrap'), dd = document.getElementById('cp-dd');
   if (w && dd && !w.contains(e.target)) dd.style.display = 'none';
 });
+
+// ── Encuesta de antecedentes del cliente (Customer Background Survey) ────
+const SV_OPTS = {
+  company_type: [['Supermarket','Supermercado'],['Wholesaler','Mayorista'],['Distributor','Distribuidor'],['Retailer','Minorista'],['Manufacturer','Fabricante'],['Other','Otro']],
+  num_employees: [['Large (over 1,000)','Grande: más de 1,000'],['Medium (100-1,000)','Mediana: 100-1,000'],['Small (10-100)','Pequeña: 10-100'],['Micro (under 10)','Micro: menos de 10']],
+  annual_output: [['Large (over USD 1B)','Grande: más de USD 1,000 M'],['Medium (USD 100M-1B)','Mediana: USD 100 M - 1,000 M'],['Small (USD 5M-10M)','Pequeña: USD 5 M - 10 M']],
+};
+const SV_SECTIONS = [
+  { t: 'I. Empresa', f: [
+    ['file_no','N.º de archivo'],['prepared_date','Fecha','date'],['prepared_by','Preparado por'],
+    ['country_region','País / región'],['business_type','Tipo de negocio'],['company_full_name','* Nombre completo de la empresa'],
+    ['company_short_name','Nombre corto'],['company_type','Tipo de empresa','select'],['established_date','Fecha de fundación'],
+    ['website','Sitio web'],['registered_address','Dirección registrada','area'],['contact_info','Contacto: nombre / cargo / teléfono / email','area'],
+    ['industry_products','Industria y productos','area'],['business_scope','Alcance del negocio y situación','area'] ] },
+  { t: 'II. Escala', f: [
+    ['num_employees','Número de empleados','select'],['annual_output','Valor de producción anual','select'],
+    ['revenue_profit','Ingresos / utilidad neta (indica año y moneda)','area'],['core_competitiveness','Competitividad clave','area'],
+    ['industries_served','Industrias a las que sirve','area'],['end_customers','Clientes finales','area'] ] },
+  { t: 'III. Compradores', f: [
+    ['decision_maker','Decisor: cargo / puntos de dolor','area'],['influencer','Influyente: cargo / puntos de dolor','area'],
+    ['buyer','Comprador: cargo / puntos de dolor','area'],['end_user','Usuario: cargo / puntos de dolor','area'],
+    ['founders_background','Fundador / director: nombres y trayectoria','area'],['key_staff','Personal clave técnico / comercial','area'] ] },
+  { t: 'IV. Cultura', f: [
+    ['religion','Religión'],['major_holidays','Feriados principales'],['local_customs','Costumbres locales','area'],
+    ['preferred_comm','Comunicación preferida'],['payment_terms','Forma de pago preferida'],['procurement_req','Requisitos de compra','area'],
+    ['product_criteria','Criterios de selección de producto','area'],['delay_tolerance','Tolerancia a retrasos'] ] },
+  { t: 'V. Compras', f: [
+    ['procurement_model','Modelo de compra'],['products_cooperated','Productos con los que se coopera'],['current_suppliers','Proveedores actuales','area'],
+    ['avg_order_value','Valor / volumen promedio de pedido (USD o peso)'],['annual_purchase_freq','Frecuencia de compra anual'],
+    ['purchase_cycle','Ciclo de compra (A / B / C) y proceso','area','A = menos de 12 veces al año · B = semanal o más · C = mensual'] ] },
+  { t: 'VI. Reputación', f: [
+    ['industry_recognition','Reconocimientos / premios / certificaciones','area'],['brand_positioning','Posicionamiento de marca / reputación','area'],
+    ['special_licenses','Licencias especiales o requisitos regulatorios','area'] ] },
+  { t: 'VII. Dolores', f: [
+    ['objections','Objeciones a superar','area'],['pain_points','Puntos de dolor','area'],['solutions','Soluciones','area'],['remarks','Observaciones','area'] ] },
+  { t: 'Resumen', f: [ ['key_points','Puntos clave (Key points) — van en la hoja "Key Points Summary" del Excel','area','Pídeme en el chat el resumen de la empresa y pégalo aquí. Un punto por línea, en inglés.'] ] },
+];
+let svState = null;
+
+async function surveyCardLoad(id) {
+  const box = document.getElementById('survey-card'); if (!box) return;
+  const r = await api('GET', '/api/survey/company/' + id);
+  if (!r || String(selectedCompanyId) !== String(id)) return;
+  box.innerHTML = `<div class="crm-detail-card"><div class="crm-detail-card-title">📝 Encuesta de antecedentes</div>
+    <div style="font-size:.75rem;color:#666;margin-bottom:.4rem">${r.has_profile ? r.filled + ' de ' + r.total + ' campos completos' : 'Aún no iniciada (' + r.total + ' campos)'}${r.key_points ? ' · con resumen' : ''}</div>
+    <button class="btn" style="padding:3px 10px;font-size:.72rem" onclick="openSurvey(${id})">Abrir / editar</button>
+    <button class="btn" style="padding:3px 10px;font-size:.72rem" onclick="downloadAuthed('/api/survey/company/${id}/export','BBL_Customer.xlsx')">⬇️ Excel BBL</button></div>`;
+}
+
+async function openSurvey(companyId) {
+  if (!companyId) return;
+  const r = await api('GET', '/api/survey/company/' + companyId);
+  if (!r) { alert('No se pudo cargar la encuesta. Revisa que ya ejecutaste el SQL de la encuesta en Supabase y que el servidor esté actualizado.'); return; }
+  svState = { companyId, r, tab: 0 };
+  svRender();
+}
+function svClose() { const o = document.getElementById('sv-ov'); if (o) o.remove(); svState = null; }
+function svCollect() {                       // guarda lo escrito en la pestaña visible dentro de svState
+  document.querySelectorAll('#sv-ov [data-k]').forEach(el => { svState.r.merged[el.dataset.k] = el.value; });
+  const kp = document.querySelector('#sv-ov [data-k="key_points"]'); if (kp) svState.r.key_points = kp.value;
+}
+function svTab(i) { svCollect(); svState.tab = i; svRender(); }
+function svRender() {
+  const { r, tab } = svState, sec = SV_SECTIONS[tab];
+  const fieldHtml = ([k, label, type, hint]) => {
+    const val = k === 'key_points' ? (r.key_points || '') : (r.merged[k] || '');
+    const pre = r.defaults[k] && String(val).trim() === String(r.defaults[k]).trim();
+    const st = 'width:100%;box-sizing:border-box;padding:.4rem .55rem;border:1px solid ' + (pre ? '#cde9d6' : '#dde1e8') + ';border-radius:7px;font-size:.78rem;font-family:inherit;background:' + (pre ? '#eef7f0' : '#f9fafb');
+    let ctl;
+    if (type === 'select') {
+      const opts = SV_OPTS[k].slice(); if (val && !opts.some(o => o[0] === val)) opts.unshift([val, val]);
+      ctl = `<select data-k="${k}" style="${st}"><option value="">—</option>${opts.map(o => `<option value="${escAttr(o[0])}"${o[0] === val ? ' selected' : ''}>${escHtml(o[1])}</option>`).join('')}</select>`;
+    } else if (type === 'area') ctl = `<textarea data-k="${k}" rows="${k === 'key_points' ? 12 : 2}" style="${st};resize:vertical">${escHtml(val)}</textarea>`;
+    else if (type === 'date') ctl = `<input data-k="${k}" type="date" value="${escAttr(val)}" style="${st}">`;
+    else ctl = `<input data-k="${k}" type="text" value="${escAttr(val)}" style="${st}">`;
+    return `<div style="margin:.35rem 0"><label style="font-size:.72rem;color:#555;display:block;margin-bottom:.15rem">${escHtml(label)}${pre ? ' <span style="font-size:.62rem;background:#e6f4ea;color:#27ae60;border-radius:4px;padding:1px 5px">del CRM</span>' : ''}</label>${ctl}${hint ? `<div style="font-size:.68rem;color:#888;margin-top:2px">${escHtml(hint)}</div>` : ''}</div>`;
+  };
+  let ov = document.getElementById('sv-ov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'sv-ov'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;display:flex;align-items:center;justify-content:center'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;width:min(820px,94vw);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <div style="padding:.9rem 1.2rem .4rem"><b>Encuesta de antecedentes del cliente</b> · ${escHtml(r.defaults.company_full_name || '')}
+      <div style="margin-top:.6rem">${SV_SECTIONS.map((s, i) => `<span onclick="svTab(${i})" style="display:inline-block;padding:.3rem .65rem;border:1px solid #dde1e8;border-radius:6px 6px 0 0;font-size:.72rem;margin-right:2px;cursor:pointer;${i === tab ? 'background:#1F4E79;color:#fff' : 'background:#fff'}">${escHtml(s.t)}</span>`).join('')}</div></div>
+    <div style="padding:.4rem 1.2rem;overflow:auto;flex:1;border-top:2px solid #D6E4F0">
+      <div style="display:grid;grid-template-columns:${tab === 0 ? '1fr 1fr' : '1fr'};gap:0 .8rem">${sec.f.map(f => (f[2] === 'area' || f[2] === 'select' && false) ? `<div style="grid-column:1/-1">${fieldHtml(f)}</div>` : fieldHtml(f)).join('')}</div>
+    </div>
+    <div style="padding:.7rem 1.2rem;border-top:1px solid #eee;text-align:right"><button class="btn" onclick="svClose()">Cancelar</button> <button id="sv-ok" class="btn" style="background:#3b7dd8;color:#fff;border:none" onclick="svSave()">Guardar</button></div></div>`;
+}
+async function svSave() {
+  svCollect();
+  const body = Object.assign({}, svState.r.merged, { key_points: svState.r.key_points });
+  const btn = document.getElementById('sv-ok'); btn.disabled = true; btn.textContent = 'Guardando…';
+  const res = await api('PUT', '/api/survey/company/' + svState.companyId, body);
+  if (!res) { btn.disabled = false; btn.textContent = 'Guardar'; alert('No se pudo guardar la encuesta.'); return; }
+  const id = svState.companyId; svClose(); surveyCardLoad(id);
+}
 </script>
 </body>
 </html>
