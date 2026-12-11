@@ -2358,75 +2358,66 @@ function openModal(type, ctxA, ctxB) {
     'meeting-new': {
       t: 'Nueva acta de reunión',
       h: (() => {
+        const today = new Date().toISOString().slice(0,10);
+        const custNames = (typeof contactsData !== 'undefined' ? contactsData : []).filter(c => c.company_id == modalCtxCompany(ctxA)).map(c => c.name).slice(0,3).join(', ');
+        const sec = t => `<div style="font-weight:700;color:#1F4E79;font-size:.82rem;border-bottom:2px solid #D6E4F0;padding-bottom:.15rem;margin:.9rem 0 .3rem">${t}</div>`;
+        const th = (t, w) => `<th style="padding:.25rem .35rem;${w ? 'width:' + w + ';' : ''}text-align:left;border:1px solid #BDD7EE;font-size:.7rem">${t}</th>`;
         return `
+        ${sec('Encabezado')}
         <div class="form-grid2">
-          <div class="form-row"><label>Fecha de reunión *</label><input id="f-mdate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+          <div class="form-row"><label>N.º de reunión</label><input id="f-mno" type="text" placeholder="Automático si lo dejas vacío"></div>
+          <div class="form-row"><label>Fecha de reunión *</label><input id="f-mdate" type="date" value="${today}"></div>
+        </div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Hora</label><input id="f-mtime" type="text" placeholder="10:00"></div>
+          <div class="form-row"><label>Formato</label><select id="f-mformat"><option value="">—</option><option>Phone</option><option>Video call</option><option>In person</option><option>Other</option></select></div>
+        </div>
+        <div class="form-grid2">
+          <div class="form-row"><label>Asunto</label><input id="f-msubject" type="text" placeholder="Tema principal de la reunión"></div>
           <div class="form-row"><label>Lugar</label><input id="f-mloc" type="text" placeholder="Ciudad, instalaciones…"></div>
         </div>
-
-        <div class="form-row" style="margin-top:.5rem">
-          <label style="font-weight:700;color:#1F4E79">📋 Agenda y discusión</label>
-          <table style="width:100%;border-collapse:collapse;margin-top:.4rem;font-size:.77rem">
-            <thead>
-              <tr style="background:#D6E4F0">
-                <th style="padding:.3rem .5rem;width:40%;text-align:left;border:1px solid #BDD7EE">Tema</th>
-                <th style="padding:.3rem .5rem;text-align:left;border:1px solid #BDD7EE">Discusión / notas</th>
-                <th style="width:28px;border:1px solid #BDD7EE"></th>
-              </tr>
-            </thead>
-            <tbody id="agenda-tbody">
-              <tr>
-                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-topic" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Tema 1"></td>
-                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-disc" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Notas"></td>
-                <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>
-              </tr>
-            </tbody>
-          </table>
-          <button type="button" onclick="addAgendaRow()" style="margin-top:.3rem;border:1px dashed #3b7dd8;background:#f0f6ff;color:#3b7dd8;border-radius:5px;padding:.2rem .6rem;font-size:.7rem;cursor:pointer">+ Añadir fila</button>
+        <div class="form-grid2">
+          <div class="form-row"><label>Preparado por (registra)</label><input id="f-prepby" type="text" value="Luis Castromán"></div>
+          <div class="form-row"><label>Cargo</label><input id="f-preptitle" type="text" value="Sales manager Latam"></div>
         </div>
+        <div class="form-row"><label>Asistentes nuestros</label><input id="f-ourat" type="text" placeholder="Nombres separados por coma"></div>
+        <div class="form-row"><label>Asistentes del cliente</label><input id="f-custat" type="text" placeholder="${escAttr(custNames || 'Nombres separados por coma')}"></div>
 
-        <div class="form-row" style="margin-top:.5rem">
-          <label>Conclusiones</label>
-          <textarea id="f-conclusions" rows="3" style="width:100%;padding:.4rem;border:1px solid #ccc;border-radius:5px;font-size:.77rem" placeholder="Resumen de acuerdos alcanzados…"></textarea>
+        ${sec('I. Agenda y discusión')}
+        <table style="width:100%;border-collapse:collapse;font-size:.74rem">
+          <thead><tr style="background:#D6E4F0">${th('Tema', '19%')}${th('Nuestra presentación / opinión')}${th('Feedback / intereses del cliente')}${th('Conclusión / pendiente')}<th style="width:24px;border:1px solid #BDD7EE"></th></tr></thead>
+          <tbody id="agenda-tbody"></tbody>
+        </table>
+        <button type="button" onclick="addAgendaRow()" style="margin-top:.3rem;border:1px dashed #3b7dd8;background:#f0f6ff;color:#3b7dd8;border-radius:5px;padding:.2rem .6rem;font-size:.7rem;cursor:pointer">+ Añadir tema</button>
+
+        ${sec('II. Conclusiones y acuerdos')}
+        <textarea id="f-conclusions" rows="3" style="width:100%;padding:.4rem;border:1px solid #ccc;border-radius:5px;font-size:.77rem" placeholder="Resumen de acuerdos alcanzados…"></textarea>
+
+        ${sec('III. Seguimiento de acciones')}
+        <table style="width:100%;border-collapse:collapse;font-size:.74rem">
+          <thead><tr style="background:#D6E4F0">${th('Acción')}${th('Responsable', '17%')}${th('Fecha límite', '17%')}${th('Estado', '16%')}${th('Observaciones', '19%')}<th style="width:24px;border:1px solid #BDD7EE"></th></tr></thead>
+          <tbody id="actions-tbody"></tbody>
+        </table>
+        <button type="button" onclick="addActionRow()" style="margin-top:.3rem;border:1px dashed #3b7dd8;background:#f0f6ff;color:#3b7dd8;border-radius:5px;padding:.2rem .6rem;font-size:.7rem;cursor:pointer">+ Añadir acción</button>
+        <div class="form-row" style="margin-top:.4rem"><label>Resumen de cumplimiento</label><input id="f-completion" type="text" placeholder="ej. 2 de 5 completadas"></div>
+
+        ${sec('IV. Nueva información del cliente')}
+        <textarea id="f-newinfo" rows="2" style="width:100%;padding:.4rem;border:1px solid #ccc;border-radius:5px;font-size:.77rem" placeholder="Información nueva relevante…"></textarea>
+
+        ${sec('V. Próxima reunión')}
+        <div class="form-grid2">
+          <div class="form-row"><label>Fecha tentativa</label><input id="f-nextdate" type="date"></div>
+          <div class="form-row"><label>Lugar / formato</label><input id="f-nextloc" type="text" placeholder="Ciudad, llamada…"></div>
         </div>
+        <div class="form-row"><label>Temas a tratar</label><input id="f-nexttopics" type="text"></div>
 
-        <div class="form-row" style="margin-top:.5rem">
-          <label style="font-weight:700;color:#1F4E79">✅ Puntos de acción</label>
-          <table style="width:100%;border-collapse:collapse;margin-top:.4rem;font-size:.77rem">
-            <thead>
-              <tr style="background:#D6E4F0">
-                <th style="padding:.3rem .5rem;text-align:left;border:1px solid #BDD7EE">Acción</th>
-                <th style="padding:.3rem .5rem;width:28%;text-align:left;border:1px solid #BDD7EE">Responsable</th>
-                <th style="padding:.3rem .5rem;width:18%;text-align:left;border:1px solid #BDD7EE">Fecha límite</th>
-                <th style="width:28px;border:1px solid #BDD7EE"></th>
-              </tr>
-            </thead>
-            <tbody id="actions-tbody">
-              <tr>
-                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-txt" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Acción a tomar"></td>
-                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-resp" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Nombre"></td>
-                <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-date" type="date" style="width:100%;border:none;outline:none;font-size:.77rem"></td>
-                <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>
-              </tr>
-            </tbody>
-          </table>
-          <button type="button" onclick="addActionRow()" style="margin-top:.3rem;border:1px dashed #3b7dd8;background:#f0f6ff;color:#3b7dd8;border-radius:5px;padding:.2rem .6rem;font-size:.7rem;cursor:pointer">+ Añadir punto</button>
+        ${sec('VI. Firmas')}
+        <div class="form-grid2">
+          <div class="form-row"><label>Representante del cliente</label><input id="f-custsig" type="text"></div>
+          <div class="form-row"><label>Fecha de firma</label><input id="f-signdate" type="date"></div>
         </div>
-
-        <div class="form-row" style="margin-top:.5rem">
-          <label>Nueva información</label>
-          <textarea id="f-newinfo" rows="2" style="width:100%;padding:.4rem;border:1px solid #ccc;border-radius:5px;font-size:.77rem" placeholder="Información nueva relevante…"></textarea>
-        </div>
-
-        <div class="form-grid2" style="margin-top:.5rem">
-          <div class="form-row"><label>Próxima reunión (fecha)</label><input id="f-nextdate" type="date"></div>
-          <div class="form-row"><label>Próxima reunión (lugar)</label><input id="f-nextloc" type="text" placeholder="Ciudad…"></div>
-        </div>
-
-        <div class="form-grid2" style="margin-top:.5rem">
-          <div class="form-row"><label>Preparado por</label><input id="f-prepby" type="text" placeholder="Nombre del responsable"></div>
-          <div class="form-row"><label>Cargo</label><input id="f-preptitle" type="text" placeholder="ej. Sales Manager"></div>
-        </div>`;
+        <div class="form-row"><label>Revisor del acta</label><input id="f-reviewedby" type="text"></div>
+        <div style="font-size:.68rem;color:#888">La firma de nuestro lado sale automáticamente de "Preparado por" y "Cargo".</div>`;
       })()
     },
     'contact-edit': {
@@ -2538,6 +2529,7 @@ function openModal(type, ctxA, ctxB) {
   title.textContent = f.t + ((kbNewStage && (type === 'company-new' || type === 'project')) ? ` · fase ${kbNewStage}` : '');
   body.innerHTML    = f.h;
   modal.classList.add('open');
+  if (type === 'meeting-new') { addAgendaRow(); addActionRow(); }
 
   // Post-render: preselect values that can't be set via HTML value attr on <select>
   if (type === 'company-edit' && ctxA) {
@@ -2831,45 +2823,65 @@ async function saveModalInner() {
     const companyId = modalCtx.a;
     const mdate = v('f-mdate');
     if (!mdate) { alert('La fecha de reunión es obligatoria.'); return; }
-    // Recoger filas de agenda
     const agendaRows = [...document.querySelectorAll('#agenda-tbody tr')].map(tr => ({
       topic:      tr.querySelector('.agenda-topic')?.value || '',
       discussion: tr.querySelector('.agenda-disc')?.value  || '',
-    })).filter(r => r.topic || r.discussion);
-    // Recoger puntos de acción
+      customer:   tr.querySelector('.agenda-cust')?.value  || '',
+      conclusion: tr.querySelector('.agenda-concl')?.value || '',
+    })).filter(r => r.topic || r.discussion || r.customer || r.conclusion);
     const actionRows = [...document.querySelectorAll('#actions-tbody tr')].map(tr => ({
       action:      tr.querySelector('.action-txt')?.value  || '',
       responsible: tr.querySelector('.action-resp')?.value || '',
       due_date:    tr.querySelector('.action-date')?.value || null,
+      status:      tr.querySelector('.action-status')?.value || '',
+      remarks:     tr.querySelector('.action-rem')?.value  || '',
     })).filter(r => r.action);
     const payload = {
-      company_id:        companyId,
-      meeting_date:      mdate,
-      location:          v('f-mloc')      || null,
-      agenda:            agendaRows,
-      conclusions:       v('f-conclusions') || null,
-      action_items:      actionRows,
-      new_info:          v('f-newinfo')   || null,
-      next_meeting_date: v('f-nextdate')  || null,
-      next_meeting_loc:  v('f-nextloc')   || null,
-      prepared_by:       v('f-prepby')    || null,
-      prepared_title:    v('f-preptitle') || null,
+      company_id:          companyId,
+      meeting_no:          v('f-mno')       || null,
+      meeting_date:        mdate,
+      meeting_time:        v('f-mtime')     || null,
+      meeting_format:      v('f-mformat')   || null,
+      subject:             v('f-msubject')  || null,
+      location:            v('f-mloc')      || null,
+      our_attendees:       v('f-ourat')     || null,
+      customer_attendees:  v('f-custat')    || null,
+      agenda:              agendaRows,
+      conclusions:         v('f-conclusions') || null,
+      action_items:        actionRows,
+      completion_summary:  v('f-completion') || null,
+      new_info:            v('f-newinfo')   || null,
+      next_meeting_date:   v('f-nextdate')  || null,
+      next_meeting_loc:    v('f-nextloc')   || null,
+      next_meeting_topics: v('f-nexttopics') || null,
+      customer_signature:  v('f-custsig')   || null,
+      sign_date:           v('f-signdate')  || null,
+      reviewed_by:         v('f-reviewedby') || null,
+      prepared_by:         v('f-prepby')    || null,
+      prepared_title:      v('f-preptitle') || null,
     };
-    await api('POST', '/api/meetings', payload);
+    const savedMeeting = await api('POST', '/api/meetings', payload);
+    if (!savedMeeting) { alert('No se pudo guardar el acta. Revisa que ya hayas ejecutado el SQL de actas en Supabase y que el servidor esté actualizado.'); return; }
     if (selectedCompanyId) selectCompany(selectedCompanyId);
   }
   closeModal();
 }
 
 // ── Helpers para filas dinámicas de actas ───────────────────────────────────
+function modalCtxCompany(a) { return a && typeof a === 'object' ? a.company_id : a; }
+
+const _TD = 'border:1px solid #dde1e8;padding:.15rem .25rem';
+const _IN = 'width:100%;border:none;outline:none;font-size:.74rem;font-family:inherit;resize:vertical';
+const _DEL = `<td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>`;
 function addAgendaRow() {
   const tbody = document.getElementById('agenda-tbody');
   if (!tbody) return;
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-topic" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Tema"></td>
-    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="agenda-disc" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Notas"></td>
-    <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>`;
+    <td style="${_TD}"><textarea class="agenda-topic" rows="2" style="${_IN}" placeholder="Tema"></textarea></td>
+    <td style="${_TD}"><textarea class="agenda-disc" rows="2" style="${_IN}"></textarea></td>
+    <td style="${_TD}"><textarea class="agenda-cust" rows="2" style="${_IN}"></textarea></td>
+    <td style="${_TD}"><textarea class="agenda-concl" rows="2" style="${_IN}"></textarea></td>${_DEL}`;
   tbody.appendChild(tr);
 }
 
@@ -2878,10 +2890,11 @@ function addActionRow() {
   if (!tbody) return;
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-txt" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Acción"></td>
-    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-resp" type="text" style="width:100%;border:none;outline:none;font-size:.77rem" placeholder="Responsable"></td>
-    <td style="border:1px solid #dde1e8;padding:.2rem .4rem"><input class="action-date" type="date" style="width:100%;border:none;outline:none;font-size:.77rem"></td>
-    <td style="border:1px solid #dde1e8;text-align:center"><button type="button" onclick="this.closest('tr').remove()" style="border:none;background:none;color:#c0392b;cursor:pointer;font-size:.8rem">✕</button></td>`;
+    <td style="${_TD}"><textarea class="action-txt" rows="2" style="${_IN}" placeholder="Acción"></textarea></td>
+    <td style="${_TD}"><input class="action-resp" type="text" style="${_IN}"></td>
+    <td style="${_TD}"><input class="action-date" type="date" style="${_IN}"></td>
+    <td style="${_TD}"><select class="action-status" style="${_IN}"><option value="Not Started">Sin iniciar</option><option value="In Progress">En curso</option><option value="Completed">Completada</option><option value="Delayed">Retrasada</option><option value="Cancelled">Cancelada</option></select></td>
+    <td style="${_TD}"><input class="action-rem" type="text" style="${_IN}"></td>${_DEL}`;
   tbody.appendChild(tr);
 }
 
