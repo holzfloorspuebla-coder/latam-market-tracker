@@ -88,6 +88,115 @@ router.get('/export', async (req, res) => {
   } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 
+// ── GET /api/excel/backup — respaldo completo + estatus por empresa ─────────
+const cellVal = v => {
+  if (v == null) return '';
+  if (v instanceof Date) return isNaN(v) ? '' : v.toISOString().slice(0, 10);
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+};
+function sheetFromRows(wb, name, rows, firstCols) {
+  const ws = wb.addWorksheet(name);
+  const keys = [];
+  rows.forEach(r => Object.keys(r).forEach(k => { if (!keys.includes(k)) keys.push(k); }));
+  const first = (firstCols || []).filter(k => keys.includes(k));
+  const cols = first.concat(keys.filter(k => !first.includes(k)));
+  if (!cols.length) { ws.addRow(['(sin datos)']); return ws; }
+  ws.addRow(cols);
+  ws.getRow(1).font = { bold: true, name: 'Calibri' };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD6E4F0' } };
+  rows.forEach(r => ws.addRow(cols.map(k => {
+    const v = cellVal(r[k]);
+    return typeof v === 'string' && v.length > 32000 ? v.slice(0, 32000) : v;
+  })));
+  ws.columns = cols.map(k => ({ width: Math.min(40, Math.max(12, String(k).length + 4)) }));
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+  return ws;
+}
+async function tableRows(table, order) {
+  const ex = await db.q1('SELECT to_regclass($1) AS t', ['public.' + table]);
+  if (!ex || !ex.t) return null;
+  return db.q(`SELECT * FROM ${table}${order ? ' ORDER BY ' + order : ''}`);
+}
+const STAGE_COLORS = { Prospect: 'FFEDEDED', Contact: 'FFDDEBF7', Meeting: 'FFFFF2CC', Proposal: 'FFFCE4D6',
+                       Negotiation: 'FFE4DFEC', Won: 'FFC6EFCE', Lost: 'FFFFC7CE' };
+
+router.get('/backup', async (req, res) => {
+  try {
+    const wb = new ExcelJS.Workbook();
+    const companies = (await tableRows('companies', 'name')) || [];
+    const contacts  = (await tableRows('contacts', 'company_id, is_primary DESC NULLS LAST, name')) || [];
+    const meetings  = (await tableRows('meeting_minutes', 'company_id, meeting_date DESC')) || [];
+    const profiles  = await tableRows('customer_profiles', 'company_id');
+    const projects  = await tableRows('projects', 'company_id');
+    const activity  = await tableRows('activity_log', '1');
+
+    // Hoja Empresas: todos los campos de la empresa + resumen de seguimiento
+    const byCo = {}; const add = (m, id, v) => { (m[id] = m[id] || []).push(v); };
+    const cts = {}, mts = {};
+    contacts.forEach(c => add(cts, c.company_id, c));
+    meetings.forEach(m => add(mts, m.company_id, m));
+    const emp = companies.map(c => {
+      const ct = cts[c.id] || [], mt = mts[c.id] || [];
+      const prim = ct.find(x => x.is_primary) || ct[0];
+      let pend = 0;
+      mt.forEach(m => { try { pend += arr2(m.action_items).filter(a => a && a.status !== 'Completed').length; } catch (e) {} });
+      const last = mt.length ? mt.map(m => cellVal(m.meeting_date)).sort().pop() : '';
+      return Object.assign({
+        empresa: c.name, fase_kanban: c.pipeline_stage || 'Prospect', pais: c.country || '',
+        contacto_principal: prim ? prim.name : '', num_contactos: ct.length,
+        num_actas: mt.length, ultima_reunion: last, acciones_pendientes: pend,
+      }, c);
+    });
+    const wsE = sheetFromRows(wb, 'Empresas', emp, ['empresa', 'fase_kanban', 'pais', 'contacto_principal',
+      'num_contactos', 'num_actas', 'ultima_reunion', 'acciones_pendientes']);
+    wsE.getColumn(1).width = 34;
+    wsE.eachRow((row, n) => {
+      if (n === 1) return;
+      const f = STAGE_COLORS[row.getCell(2).value];
+      if (f) row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: f } };
+    });
+
+    const nameOf = {}; companies.forEach(c => { nameOf[c.id] = c.name; });
+    const withCo = rows => rows.map(r => Object.assign({ empresa: nameOf[r.company_id] || '' }, r));
+    sheetFromRows(wb, 'Contactos', withCo(contacts), ['empresa', 'name']);
+    if (projects)  sheetFromRows(wb, 'Proyectos', withCo(projects), ['empresa']);
+    sheetFromRows(wb, 'Actas', withCo(meetings), ['empresa', 'meeting_no', 'meeting_date']);
+    if (profiles)  sheetFromRows(wb, 'Encuestas', withCo(profiles), ['empresa']);
+    if (activity)  sheetFromRows(wb, 'Actividad', activity, []);
+
+    // Hoja Leads-Latin: mismo formato que "Exportar CRM"
+    const rows = await db.q(
+      `SELECT c.id, c.name AS cname, c.country, c.city, c.state_region, c.phone AS cphone, c.website,
+              c.notes AS cnotes, c.pipeline_stage, ct.name AS ctname, ct.email, ct.phone AS ctphone
+         FROM companies c LEFT JOIN contacts ct ON ct.company_id = c.id
+        ORDER BY c.name, ct.is_primary DESC NULLS LAST, ct.name`);
+    const wsL = wb.addWorksheet('Leads-Latin');
+    wsL.addRow(HEADERS);
+    wsL.getRow(1).font = { bold: true, name: 'Calibri' };
+    wsL.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD6E4F0' } };
+    wsL.columns = [32, 18, 18, 32, 16, 18, 18, 16, 16, 28, 40, 14].map(width => ({ width }));
+    wsL.views = [{ state: 'frozen', ySplit: 1 }];
+    let lastId = null;
+    for (const r of rows) {
+      const parts = clean(r.ctname).split(/\s+/).filter(Boolean);
+      const last = parts.length > 1 ? parts.pop() : '';
+      const first = parts.join(' ');
+      const f1 = r.id !== lastId; lastId = r.id;
+      wsL.addRow([r.cname, first, last, r.email || '', r.country || '', r.city || '', r.state_region || '',
+                  r.ctphone || '', r.cphone || '', r.website || '', f1 ? (r.cnotes || '') : '', r.pipeline_stage || 'Prospect']);
+    }
+    wsL.autoFilter = { from: 'A1', to: 'L1' };
+
+    const buf = await wb.xlsx.writeBuffer();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Respaldo_CRM_${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.end(Buffer.from(buf));
+  } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+});
+function arr2(v) { return Array.isArray(v) ? v : JSON.parse(v || '[]'); }
+
 // ── Importación: plan en memoria (30 min) ────────────────────────────────────
 const PLANS = new Map();
 setInterval(() => { const t = Date.now(); PLANS.forEach((p, k) => { if (t - p.at > 30 * 60 * 1000) PLANS.delete(k); }); }, 5 * 60 * 1000).unref();
