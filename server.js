@@ -31,6 +31,8 @@ app.use("/api/activity",     require("./routes/activity"));
 app.use("/api/pipeline",     require("./routes/pipeline"));
 // Excel: exportar / importar el CRM (formato Leads-Latin.xlsx)
 app.use("/api/excel",        require("./routes/excel-sync"));
+// Encuesta de antecedentes + Excel BBL (encuesta, actas, resumen)
+app.use("/api/survey",       require("./routes/survey"));
 
 // ── Audit log (admin only) ────────────────────────────────────────────────
 const { requireAuth, requireRole } = require("./middleware/auth");
